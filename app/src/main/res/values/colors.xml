@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Obsidian high-contrast assistive palette -->
+    <color name="ps_bg">#FF0B0F14</color>
+    <color name="ps_surface">#FF131A22</color>
+    <color name="ps_surface_elevated">#FF1A2430</color>
+    <color name="ps_stroke">#FF283646</color>
+
+    <color name="ps_text_primary">#FFF4F7FA</color>
+    <color name="ps_text_secondary">#FFA5B4C6</color>
+    <color name="ps_text_muted">#FF708297</color>
+
+    <!-- Semantic safety colors -->
+    <color name="ps_cyan">#FF00E5FF</color>
+    <color name="ps_cyan_dim">#FF0C2F38</color>
+    <color name="ps_green">#FF2EE68A</color>
+    <color name="ps_green_dim">#FF0E2F21</color>
+    <color name="ps_amber">#FFFFB300</color>
+    <color name="ps_amber_dim">#FF352707</color>
+    <color name="ps_red">#FFFF2E43</color>
+    <color name="ps_red_dim">#FF3B0E14</color>
+
+    <color name="ps_nav_indicator">#FF0D343E</color>
+    <color name="ps_black">#FF000000</color>
+    <color name="ps_white">#FFFFFFFF</color>
+</resources>

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PathSense</string>
+    <string name="app_tagline">Walk Safe • Speak • See</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_live">Home</string>
+    <string name="nav_camera">Camera</string>
+    <string name="nav_sos">SOS</string>
+    <string name="nav_calibrate">Audio</string>
+    <string name="nav_simulator">Demo</string>
+
+    <!-- Header & language -->
+    <string name="lang_en">English</string>
+    <string name="lang_hi">हिन्दी</string>
+    <string name="lang_pa">ਪੰਜਾਬੀ</string>
+    <string name="bt_disconnected">Offline</string>
+    <string name="bt_connecting">Pairing…</string>
+    <string name="bt_connected">Connected</string>
+
+    <!-- Home / Live Assist -->
+    <string name="sensor_distance_label">DISTANCE AHEAD</string>
+    <string name="distance_placeholder">— m</string>
+    <string name="status_waiting">WAITING</string>
+    <string name="status_clear">SAFE</string>
+    <string name="status_caution">CAREFUL</string>
+    <string name="status_danger">STOP</string>
+    <string name="raw_packet_prefix">Sensor: %1$s</string>
+    <string name="speak_distance_btn">Read Aloud</string>
+
+    <string name="voice_section_title">Voice Control</string>
+    <string name="voice_section_hint">Say “SOS”, “Distance”, or “Note”</string>
+    <string name="voice_tap_to_speak">Tap to Speak</string>
+    <string name="voice_listening">Listening… speak now</string>
+    <string name="voice_stop">Stop Listening</string>
+    <string name="cd_voice_mic">Start voice command listening</string>
+
+    <string name="bt_card_title">Sensor &amp; Settings</string>
+    <string name="btn_connect_hc05">Connect</string>
+    <string name="btn_disconnect">Disconnect</string>
+    <string name="switch_auto_reconnect">Auto-reconnect sensor</string>
+    <string name="switch_keep_screen_on">Keep screen awake</string>
+    <string name="switch_haptics">Vibrate on obstacles</string>
+    <string name="quick_sim_cta">Try Practice Mode (No Sensor)</string>
+
+    <!-- Camera Helper -->
+    <string name="camera_title">Camera Helper</string>
+    <string name="camera_subtitle">Hear what is in front of you or check a currency note.</string>
+    <string name="camera_advanced_toggle">Sensor Camera Link (Optional)</string>
+    <string name="esp32_url_hint">ESP32-CAM Photo URL</string>
+    <string name="btn_fetch_cam">Sensor Cam</string>
+    <string name="btn_pick_photo">Gallery</string>
+    <string name="btn_use_demo">Sample</string>
+    <string name="btn_detect_currency_scene">Describe Photo / Note</string>
+    <string name="ai_result_title">What I See</string>
+    <string name="ai_result_placeholder">Tap “Describe Photo / Note” to hear a short answer in your chosen language.</string>
+    <string name="btn_speak_again">Repeat</string>
+    <string name="cd_camera_preview">Selected photo preview</string>
+    <string name="ai_analyzing">Checking image…</string>
+
+    <!-- SOS & Location -->
+    <string name="sos_panel_title">Emergency SOS</string>
+    <string name="sos_panel_hint">Alerts loudly and highlights your location below.</string>
+    <string name="sos_status_standby">READY</string>
+    <string name="sos_status_active">SOS ON</string>
+    <string name="btn_trigger_sos">SEND SOS</string>
+    <string name="btn_clear_sos">STOP SOS</string>
+    <string name="gps_card_title">Your Location</string>
+    <string name="gps_badge_live">LIVE</string>
+    <string name="gps_badge_cached">SAVED</string>
+    <string name="gps_badge_none">NO FIX</string>
+    <string name="gps_no_fix">No location saved yet. Tap Update outdoors.</string>
+    <string name="gps_last_updated">Updated: %1$s</string>
+    <string name="btn_copy_coords">Copy Location</string>
+    <string name="btn_copied_coords">Copied!</string>
+    <string name="btn_refresh_gps">Update</string>
+    <string name="btn_seed_demo_gps">Demo Spot</string>
+    <string name="dialer_title">Call for Help</string>
+    <string name="dialer_hint">Phone Number</string>
+    <string name="btn_open_dialer">Open Phone Dialer</string>
+    <string name="dialer_note">Opens the dialer only. Never calls or texts automatically.</string>
+
+    <!-- Practice / Demo Mode -->
+    <string name="sim_title">Practice Mode</string>
+    <string name="sim_subtitle">Try every alert without connecting the hardware sensor.</string>
+    <string name="sim_master_switch">Use practice mode</string>
+    <string name="sim_distance_section">Test Obstacle Distance</string>
+    <string name="sim_preset_crit">Stop\n0.15m</string>
+    <string name="sim_preset_danger">Close\n0.50m</string>
+    <string name="sim_preset_caution">Mid\n1.20m</string>
+    <string name="sim_preset_clear">Safe\n2.50m</string>
+    <string name="sim_preset_far">Far\n4.80m</string>
+    <string name="btn_auto_sweep">Auto Test Sweep</string>
+    <string name="btn_stop_sweep">Stop Sweep</string>
+    <string name="sim_sos_section">Test SOS Button</string>
+    <string name="btn_sim_toggle_sos">Toggle SOS</string>
+    <string name="btn_sim_burst_sos">3× Quick Test</string>
+    <string name="sim_sos_count">Count: %1$d</string>
+    <string name="sim_currency_section">Test Note Reading</string>
+    <string name="sim_force_offline_ai">Skip online AI (offline voice only)</string>
+    <string name="btn_sim_test_currency">Read Selected Note</string>
+    <string name="sim_dev_toggle">Developer Packet Tests</string>
+    <string name="sim_packet_section">Serial Packet Tests</string>
+    <string name="btn_inject_split_dist">Split DIST:1.45</string>
+    <string name="btn_inject_cm_packet">DIST_CM:42</string>
+
+    <!-- Audio & Calibration -->
+    <string name="cal_title">Sound Setup</string>
+    <string name="cal_subtitle">Adjust headphones, phone speaker, alert distances, and mic in one place.</string>
+    <string name="cal_dual_switch">Play on headphones + speaker together</string>
+    <string name="btn_test_both_outputs">Test Sound</string>
+    <string name="btn_refresh_routes">Check</string>
+    <string name="cal_hp_section">Headphones</string>
+    <string name="cal_hp_hint">Adjust volume or add a small delay if it plays ahead of the speaker.</string>
+    <string name="cal_spk_section">Phone Speaker</string>
+    <string name="cal_spk_hint">Match volume and timing with your headphones.</string>
+    <string name="cal_gain_label">Volume</string>
+    <string name="cal_delay_label">Timing Delay</string>
+    <string name="cal_distance_section">Alert Zones</string>
+    <string name="cal_distance_hint">Choose when PathSense warns you to slow down or stop.</string>
+    <string name="cal_near_label">Stop (Too Close)</string>
+    <string name="cal_med_label">Careful (Slow Down)</string>
+    <string name="cal_far_label">Safe (Clear Beyond)</string>
+    <string name="cal_mic_section">Microphone</string>
+    <string name="cal_mic_hint">Raise if voice commands are hard to pick up.</string>
+    <string name="cal_mic_trim_label">Sensitivity</string>
+    <string name="btn_reset_calibration">Reset All Defaults</string>
+
+    <!-- New safety features -->
+    <string name="torch_turn_on">Flashlight On</string>
+    <string name="torch_turn_off">Flashlight Off</string>
+    <string name="switch_sos_strobe">Blink flashlight during SOS</string>
+    <string name="switch_fall_detection">Fall detection alert</string>
+    <string name="fall_banner_title">Possible fall detected • SOS in %1$ds</string>
+    <string name="btn_im_safe">I’m Safe</string>
+    <string name="btn_sim_test_fall">Test Fall Alert</string>
+    <string name="alert_log_title">Recent Alerts</string>
+    <string name="alert_log_empty">No alerts yet. Danger warnings, notes, and SOS events appear here.</string>
+    <string name="btn_clear_log">Clear</string>
+    <string name="contacts_title">Saved Contacts</string>
+    <string name="contacts_hint">Quick-dial shortcuts (opens dialer only, no auto-call).</string>
+    <string name="btn_add_contact">Add Contact</string>
+    <string name="contacts_empty">No saved contacts yet. Add up to 3 trusted numbers.</string>
+</resources>

@@ -1,0 +1,598 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="16dp">
+
+    <!-- Dual Output Routing Hero Card -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="@android:color/transparent"
+        app:cardCornerRadius="24dp"
+        app:strokeColor="@android:color/transparent"
+        app:strokeWidth="0dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_hero_idle"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                style="@style/PathSenseDisplayTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/cal_title"
+                android:textColor="@color/ps_cyan"
+                android:textSize="19sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/cal_subtitle"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="12sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchDualOutput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="@string/cal_dual_switch"
+                android:textColor="@color/ps_text_primary" />
+
+            <TextView
+                android:id="@+id/tvAudioRouteStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_pill_rounded"
+                android:fontFamily="@font/jetbrains_mono"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:text="Checking audio routes…"
+                android:textColor="@color/ps_green"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTestBothOutputs"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1.4"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="@string/btn_test_both_outputs"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_bg"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/ps_cyan"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_speaker"
+                    app:iconTint="@color/ps_bg" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRefreshRoutes"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="@string/btn_refresh_routes"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_text_primary"
+                    android:textSize="12sp"
+                    app:cornerRadius="14dp"
+                    app:strokeColor="@color/ps_stroke" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Headphone Gain & Delay Trim -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_icon_tile_cyan">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/cal_hp_section"
+                        android:src="@drawable/ic_headphone"
+                        app:tint="@color/ps_cyan" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/PathSenseDisplayTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="@string/cal_hp_section"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/cal_hp_hint"
+                android:textColor="@color/ps_text_muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_gain_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvHpGainValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="100%"
+                    android:textColor="@color/ps_cyan" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderHpGain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="5"
+                android:value="100"
+                android:valueFrom="0"
+                android:valueTo="150"
+                app:thumbColor="@color/ps_cyan"
+                app:trackColorActive="@color/ps_cyan"
+                app:trackColorInactive="@color/ps_stroke" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_delay_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvHpDelayValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 ms"
+                    android:textColor="@color/ps_cyan" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderHpDelay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="10"
+                android:value="0"
+                android:valueFrom="0"
+                android:valueTo="300"
+                app:thumbColor="@color/ps_cyan"
+                app:trackColorActive="@color/ps_cyan"
+                app:trackColorInactive="@color/ps_stroke" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Speaker Gain & Delay Trim -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_icon_tile_amber">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/cal_spk_section"
+                        android:src="@drawable/ic_speaker"
+                        app:tint="@color/ps_amber" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/PathSenseDisplayTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="@string/cal_spk_section"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/cal_spk_hint"
+                android:textColor="@color/ps_text_muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_gain_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvSpkGainValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="100%"
+                    android:textColor="@color/ps_amber" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderSpkGain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="5"
+                android:value="100"
+                android:valueFrom="0"
+                android:valueTo="150"
+                app:thumbColor="@color/ps_amber"
+                app:trackColorActive="@color/ps_amber"
+                app:trackColorInactive="@color/ps_stroke" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_delay_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvSpkDelayValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 ms"
+                    android:textColor="@color/ps_amber" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderSpkDelay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="10"
+                android:value="0"
+                android:valueFrom="0"
+                android:valueTo="300"
+                app:thumbColor="@color/ps_amber"
+                app:trackColorActive="@color/ps_amber"
+                app:trackColorInactive="@color/ps_stroke" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Distance Threshold Calibration -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                style="@style/PathSenseDisplayTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/cal_distance_section"
+                android:textSize="16sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/cal_distance_hint"
+                android:textColor="@color/ps_text_muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_near_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvNearThresholdValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0.65 m"
+                    android:textColor="@color/ps_red" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderNearThreshold"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="0.05"
+                android:value="0.65"
+                android:valueFrom="0.20"
+                android:valueTo="1.50"
+                app:thumbColor="@color/ps_red"
+                app:trackColorActive="@color/ps_red"
+                app:trackColorInactive="@color/ps_stroke" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_med_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvMedThresholdValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1.60 m"
+                    android:textColor="@color/ps_amber" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderMedThreshold"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="0.05"
+                android:value="1.60"
+                android:valueFrom="0.80"
+                android:valueTo="3.00"
+                app:thumbColor="@color/ps_amber"
+                app:trackColorActive="@color/ps_amber"
+                app:trackColorInactive="@color/ps_stroke" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_far_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvFarThresholdValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="3.20 m"
+                    android:textColor="@color/ps_green" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderFarThreshold"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="0.10"
+                android:value="3.20"
+                android:valueFrom="1.80"
+                android:valueTo="5.00"
+                app:thumbColor="@color/ps_green"
+                app:trackColorActive="@color/ps_green"
+                app:trackColorInactive="@color/ps_stroke" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Mic / Input Sensitivity Trim -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_icon_tile_green">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/cal_mic_section"
+                        android:src="@drawable/ic_mic"
+                        app:tint="@color/ps_green" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/PathSenseDisplayTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="@string/cal_mic_section"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="@string/cal_mic_hint"
+                android:textColor="@color/ps_text_muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/cal_mic_trim_label"
+                    android:textColor="@color/ps_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvMicTrimValue"
+                    style="@style/PathSenseMonoValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1.00×"
+                    android:textColor="@color/ps_cyan" />
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/sliderMicTrim"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="0.05"
+                android:value="1.0"
+                android:valueFrom="0.5"
+                android:valueTo="2.0"
+                app:thumbColor="@color/ps_cyan"
+                app:trackColorActive="@color/ps_cyan"
+                app:trackColorInactive="@color/ps_stroke" />
+
+            <ProgressBar
+                android:id="@+id/progressMicLevel"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_marginTop="6dp"
+                android:max="100"
+                android:progress="0"
+                android:progressBackgroundTint="#28FFFFFF"
+                android:progressTint="@color/ps_green" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Reset to Default -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnResetCalibration"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="14dp"
+        android:fontFamily="@font/space_grotesk"
+        android:text="@string/btn_reset_calibration"
+        android:textAllCaps="false"
+        android:textColor="@color/ps_text_primary"
+        app:cornerRadius="14dp"
+        app:strokeColor="@color/ps_stroke" />
+</LinearLayout>

@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="16dp">
+
+    <!-- High-Contrast SOS Panel -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardSosPanel"
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="#FF1B1014"
+        app:cardCornerRadius="24dp"
+        app:strokeColor="#AAFF2E43"
+        app:strokeWidth="2dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="22dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_icon_tile_red">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/sos_panel_title"
+                        android:src="@drawable/ic_nav_sos"
+                        app:tint="@color/ps_red" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/PathSenseDisplayTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="@string/sos_panel_title"
+                    android:textSize="21sp" />
+
+                <TextView
+                    android:id="@+id/tvSosStatusBadge"
+                    style="@style/PathSenseBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_icon_tile_red"
+                    android:text="@string/sos_status_standby"
+                    android:textColor="@color/ps_red" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/sos_panel_hint"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvSosCoordsMirror"
+                style="@style/PathSenseMonoValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="—"
+                android:textColor="@color/ps_text_primary"
+                android:textSize="19sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSosToggle"
+                android:layout_width="match_parent"
+                android:layout_height="64dp"
+                android:layout_marginTop="18dp"
+                android:fontFamily="@font/space_grotesk"
+                android:letterSpacing="0.06"
+                android:text="@string/btn_trigger_sos"
+                android:textColor="@color/ps_white"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/ps_red"
+                app:cornerRadius="18dp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Clean Decimal GPS Coordinates Card (No SMS / No Share Sheet) -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="@drawable/bg_icon_tile_green">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/gps_card_title"
+                        android:src="@drawable/ic_location"
+                        app:tint="@color/ps_green" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/PathSenseDisplayTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="@string/gps_card_title"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/tvGpsBadge"
+                    style="@style/PathSenseBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_pill_rounded"
+                    android:text="@string/gps_badge_none"
+                    android:textColor="@color/ps_amber" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvGpsCoordinates"
+                style="@style/PathSenseMonoValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_screen_gradient"
+                android:padding="14dp"
+                android:text="@string/gps_no_fix"
+                android:textColor="@color/ps_text_primary"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/tvGpsLastUpdated"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:text="Last Updated: —"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="11sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCopyCoords"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="14dp"
+                android:fontFamily="@font/space_grotesk"
+                android:text="@string/btn_copy_coords"
+                android:textAllCaps="false"
+                android:textColor="@color/ps_bg"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/ps_cyan"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_copy"
+                app:iconGravity="textStart"
+                app:iconTint="@color/ps_bg" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRefreshGps"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="@string/btn_refresh_gps"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_text_primary"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/ps_stroke" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSeedDemoGps"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="@string/btn_seed_demo_gps"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_amber"
+                    app:backgroundTint="#22FFB300"
+                    app:cornerRadius="12dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Optional Dialer Intent (ACTION_DIAL only, NO auto-call, NO SMS) -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_icon_tile_cyan">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/dialer_title"
+                        android:src="@drawable/ic_dialer"
+                        app:tint="@color/ps_cyan" />
+                </FrameLayout>
+
+                <TextView
+                    style="@style/PathSenseDisplayTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="@string/dialer_title"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="@string/dialer_hint"
+                app:boxCornerRadiusBottomEnd="14dp"
+                app:boxCornerRadiusBottomStart="14dp"
+                app:boxCornerRadiusTopEnd="14dp"
+                app:boxCornerRadiusTopStart="14dp"
+                app:boxStrokeColor="@color/ps_cyan">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etEmergencyNumber"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/jetbrains_mono"
+                    android:inputType="phone"
+                    android:text="112"
+                    android:textColor="@color/ps_text_primary" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenDialer"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="@font/space_grotesk"
+                android:text="@string/btn_open_dialer"
+                android:textAllCaps="false"
+                android:textColor="@color/ps_text_primary"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_dialer"
+                app:iconGravity="textStart"
+                app:iconTint="@color/ps_cyan"
+                app:strokeColor="@color/ps_stroke" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/dialer_note"
+                android:textColor="@color/ps_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Saved Emergency Contacts (Quick-Dial via ACTION_DIAL only) -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardSavedContacts"
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_icon_tile_green">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/contacts_title"
+                        android:src="@drawable/ic_person"
+                        app:tint="@color/ps_green" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/PathSenseDisplayTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/contacts_title"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/contacts_hint"
+                        android:textColor="@color/ps_text_muted"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvContactsEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/contacts_empty"
+                android:textColor="@color/ps_text_muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/layoutSavedContactsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddContact"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="@font/space_grotesk"
+                android:text="@string/btn_add_contact"
+                android:textAllCaps="false"
+                android:textColor="@color/ps_green"
+                android:textStyle="bold"
+                app:backgroundTint="@color/ps_green_dim"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_person"
+                app:iconGravity="textStart"
+                app:iconTint="@color/ps_green" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

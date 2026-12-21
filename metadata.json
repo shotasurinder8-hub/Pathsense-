@@ -1,0 +1,6 @@
+{
+  "name": "PathSense",
+  "description": "Lightweight assistive Bluetooth obstacle, currency/scene detection, and SOS coordinate app for Arduino Uno + HC-05 + ESP32-CAM demos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

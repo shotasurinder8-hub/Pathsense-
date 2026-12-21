@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_live"
+        android:icon="@drawable/ic_nav_radar"
+        android:title="@string/nav_live" />
+    <item
+        android:id="@+id/nav_camera"
+        android:icon="@drawable/ic_nav_camera"
+        android:title="@string/nav_camera" />
+    <item
+        android:id="@+id/nav_sos"
+        android:icon="@drawable/ic_nav_sos"
+        android:title="@string/nav_sos" />
+    <item
+        android:id="@+id/nav_calibrate"
+        android:icon="@drawable/ic_nav_calibrate"
+        android:title="@string/nav_calibrate" />
+    <item
+        android:id="@+id/nav_simulator"
+        android:icon="@drawable/ic_nav_sim"
+        android:title="@string/nav_simulator" />
+</menu>
