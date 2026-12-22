@@ -45,6 +45,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvCameraTitle"
                         style="@style/PathSenseDisplayTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -52,6 +53,7 @@
                         android:textSize="18sp" />
 
                     <TextView
+                        android:id="@+id/tvCameraSubtitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -70,31 +72,221 @@
                     android:textColor="@color/ps_cyan" />
             </LinearLayout>
 
+            <!-- Live Camera / Photo Source Mode Toggle -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCamModeLive"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="Live Camera"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_text_primary"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/ps_surface_elevated"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_nav_camera"
+                    app:iconGravity="textStart"
+                    app:iconTint="@color/ps_cyan" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCamModePhoto"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="Photo"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_bg"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/ps_cyan"
+                    app:cornerRadius="12dp" />
+            </LinearLayout>
+
+            <!-- Scan Mode Focus Chips (Auto / ₹ Note / Scene) -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipGroupScanMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                app:chipSpacingHorizontal="8dp"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipScanAuto"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:fontFamily="@font/space_grotesk"
+                    android:minHeight="48dp"
+                    android:text="Auto"
+                    android:textColor="@color/chip_lang_text"
+                    android:textStyle="bold"
+                    app:checkedIconVisible="false"
+                    app:chipBackgroundColor="@color/chip_lang_bg"
+                    app:chipCornerRadius="999dp"
+                    app:chipStrokeColor="@color/chip_lang_stroke"
+                    app:chipStrokeWidth="1dp" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipScanCurrency"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/space_grotesk"
+                    android:minHeight="48dp"
+                    android:text="₹ Note"
+                    android:textColor="@color/chip_lang_text"
+                    android:textStyle="bold"
+                    app:checkedIconVisible="false"
+                    app:chipBackgroundColor="@color/chip_lang_bg"
+                    app:chipCornerRadius="999dp"
+                    app:chipStrokeColor="@color/chip_lang_stroke"
+                    app:chipStrokeWidth="1dp" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipScanScene"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/space_grotesk"
+                    android:minHeight="48dp"
+                    android:text="Scene"
+                    android:textColor="@color/chip_lang_text"
+                    android:textStyle="bold"
+                    app:checkedIconVisible="false"
+                    app:chipBackgroundColor="@color/chip_lang_bg"
+                    app:chipCornerRadius="999dp"
+                    app:chipStrokeColor="@color/chip_lang_stroke"
+                    app:chipStrokeWidth="1dp" />
+            </com.google.android.material.chip.ChipGroup>
+
+            <!-- Compact Native Hardware Routing (Built-in / External Camera & Mic) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSelectCamera"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/space_grotesk"
+                    android:maxLines="1"
+                    android:text="Cam: Back"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_text_primary"
+                    android:textSize="11sp"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/ps_stroke" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSelectMic"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/space_grotesk"
+                    android:maxLines="1"
+                    android:text="Mic: Built-in"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_text_primary"
+                    android:textSize="11sp"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="@color/ps_stroke" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchOfflineAudit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="false"
+                android:minHeight="48dp"
+                android:text="Offline-only note &amp; condition audit"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="12sp" />
+
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
-                android:layout_height="220dp"
-                android:layout_marginTop="16dp"
+                android:layout_height="260dp"
+                android:layout_marginTop="10dp"
                 app:cardBackgroundColor="@color/ps_bg"
                 app:cardCornerRadius="18dp"
                 app:cardElevation="0dp"
                 app:strokeColor="#3300E5FF"
                 app:strokeWidth="1dp">
 
-                <ImageView
-                    android:id="@+id/ivCamPreview"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="@string/cd_camera_preview"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/sample_scene_demo" />
+                    android:layout_height="match_parent">
+
+                    <ImageView
+                        android:id="@+id/ivCamPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/cd_camera_preview"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/sample_scene_demo" />
+
+                    <androidx.camera.view.PreviewView
+                        android:id="@+id/cameraPreviewView"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:visibility="gone"
+                        app:scaleType="fillCenter" />
+
+                    <ImageButton
+                        android:id="@+id/btnLiveTorch"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="top|end"
+                        android:layout_margin="10dp"
+                        android:background="@drawable/bg_pill_rounded"
+                        android:contentDescription="@string/torch_turn_on"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_flashlight"
+                        android:visibility="gone"
+                        app:tint="@color/ps_amber" />
+                </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Primary CTA directly under the photo so it's impossible to miss -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchAutoScan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:checked="false"
+                android:minHeight="48dp"
+                android:text="Auto-scan live every 5s"
+                android:textColor="@color/ps_text_primary"
+                android:visibility="gone" />
+
+            <!-- Primary CTA directly under the camera frame -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDetectCurrencyScene"
                 android:layout_width="match_parent"
                 android:layout_height="58dp"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:fontFamily="@font/space_grotesk"
                 android:text="@string/btn_detect_currency_scene"
                 android:textAllCaps="false"
@@ -223,12 +415,24 @@
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/tvResultTitle"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/ai_result_title"
                     android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/tvAiConfidenceBadge"
+                    style="@style/PathSenseBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_icon_tile_green"
+                    android:text="HIGH"
+                    android:textColor="@color/ps_green"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/tvAiSourceBadge"
@@ -258,21 +462,185 @@
                 android:textColor="@color/ps_text_primary"
                 android:textSize="17sp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSpeakAiResult"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:layout_marginTop="14dp"
-                android:fontFamily="@font/space_grotesk"
-                android:text="@string/btn_speak_again"
-                android:textAllCaps="false"
+            <TextView
+                android:id="@+id/tvAiDetailNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:textColor="@color/ps_text_muted"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSpeakAiResult"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="@string/btn_speak_again"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_text_primary"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/ps_surface_elevated"
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/ic_speaker"
+                    app:iconTint="@color/ps_cyan" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnToggleDetailedReport"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="Full Report"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_cyan"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCancelAi"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="Stop"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_red"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvAiDetailedReport"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_pill_rounded"
+                android:fontFamily="@font/jetbrains_mono"
+                android:lineSpacingExtra="3dp"
+                android:padding="12dp"
                 android:textColor="@color/ps_text_primary"
-                android:textStyle="bold"
-                app:backgroundTint="@color/ps_surface_elevated"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/ic_speaker"
-                app:iconTint="@color/ps_cyan" />
+                android:textIsSelectable="true"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Ask PathSense (Multilingual Gemini Assistant) -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:id="@+id/tvAskTitle"
+                style="@style/PathSenseDisplayTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Ask PathSense"
+                android:textSize="17sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilAskQuestion"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="Type a question in any language…"
+                    app:boxCornerRadiusBottomEnd="14dp"
+                    app:boxCornerRadiusBottomStart="14dp"
+                    app:boxCornerRadiusTopEnd="14dp"
+                    app:boxCornerRadiusTopStart="14dp"
+                    app:boxStrokeColor="@color/ps_cyan">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etAskQuestion"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionSend"
+                        android:inputType="textCapSentences"
+                        android:maxLines="2"
+                        android:textColor="@color/ps_text_primary"
+                        android:textSize="14sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAskSubmit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="Ask"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_bg"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/ps_cyan"
+                    app:cornerRadius="14dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ProgressBar
+                    android:id="@+id/progressAsk"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:indeterminateTint="@color/ps_cyan"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCancelAsk"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="Stop Answer"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_red"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvAskAnswer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/ps_text_primary"
+                android:textIsSelectable="true"
+                android:textSize="15sp"
+                android:visibility="gone" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

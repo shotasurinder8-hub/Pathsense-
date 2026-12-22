@@ -44,6 +44,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvSosTitle"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -63,6 +64,7 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/tvSosHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -130,6 +132,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvGpsTitle"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -258,6 +261,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvDialerTitle"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -305,6 +309,7 @@
                 app:strokeColor="@color/ps_stroke" />
 
             <TextView
+                android:id="@+id/tvDialerNote"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -356,6 +361,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvContactsTitle"
                         style="@style/PathSenseDisplayTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -363,6 +369,7 @@
                         android:textSize="16sp" />
 
                     <TextView
+                        android:id="@+id/tvContactsHint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/contacts_hint"

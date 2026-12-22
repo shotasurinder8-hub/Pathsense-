@@ -24,6 +24,7 @@
             android:padding="18dp">
 
             <TextView
+                android:id="@+id/tvAudioTitle"
                 style="@style/PathSenseDisplayTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -32,6 +33,7 @@
                 android:textSize="19sp" />
 
             <TextView
+                android:id="@+id/tvAudioSubtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
@@ -139,6 +141,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvHpSection"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -261,6 +264,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvSpkSection"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -363,6 +367,7 @@
             android:padding="18dp">
 
             <TextView
+                android:id="@+id/tvDistSection"
                 style="@style/PathSenseDisplayTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -484,6 +489,112 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- Customizable Vibration Patterns (Near / Medium / Far) -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardVibrationPatterns"
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_icon_tile_cyan">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="Vibration Patterns"
+                        android:src="@drawable/ic_vibrate"
+                        app:tint="@color/ps_cyan" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tvVibSectionTitle"
+                    style="@style/PathSenseDisplayTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:text="Vibration Patterns"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvVibSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Customize tactile feel alongside audio alerts for near, medium, and far obstacles."
+                android:textColor="@color/ps_text_muted"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvVibHardwareNote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_hero_caution"
+                android:padding="10dp"
+                android:textColor="@color/ps_amber"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
+            <include
+                android:id="@+id/vibTierNear"
+                layout="@layout/layout_vibration_tier_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="8dp"
+                android:background="#FF1F2B39" />
+
+            <include
+                android:id="@+id/vibTierMedium"
+                layout="@layout/layout_vibration_tier_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="8dp"
+                android:background="#FF1F2B39" />
+
+            <include
+                android:id="@+id/vibTierFar"
+                layout="@layout/layout_vibration_tier_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/tvVibHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Pick a preset to feel it right away, or choose Custom to tune duration, repeats, and strength."
+                android:textColor="@color/ps_text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
     <!-- Mic / Input Sensitivity Trim -->
     <com.google.android.material.card.MaterialCardView
         style="@style/PathSenseCard"
@@ -518,6 +629,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvMicSection"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -579,6 +691,159 @@
                 android:progress="0"
                 android:progressBackgroundTint="#28FFFFFF"
                 android:progressTint="@color/ps_green" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Modular Offline Packs & Storage Manager (~2.58 GB Budget) -->
+    <com.google.android.material.card.MaterialCardView
+        style="@style/PathSenseCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/PathSenseDisplayTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Offline Packs &amp; Storage"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/tvStorageSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="@font/jetbrains_mono"
+                        android:text="Manifest: 2.58 GB • Loading storage stats…"
+                        android:textColor="@color/ps_text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnToggleOfflinePacks"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:fontFamily="@font/space_grotesk"
+                    android:text="Manage"
+                    android:textAllCaps="false"
+                    android:textColor="@color/ps_cyan"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/layoutOfflinePacksContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearScanCache"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/space_grotesk"
+                        android:text="Clear Cache"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ps_text_primary"
+                        android:textSize="12sp"
+                        app:backgroundTint="@color/ps_surface_elevated"
+                        app:cornerRadius="12dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnReleaseModels"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/space_grotesk"
+                        android:text="Unload RAM"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ps_text_primary"
+                        android:textSize="12sp"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/ps_stroke" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="Optional pack server URL"
+                        app:boxCornerRadiusBottomEnd="12dp"
+                        app:boxCornerRadiusBottomStart="12dp"
+                        app:boxCornerRadiusTopEnd="12dp"
+                        app:boxCornerRadiusTopStart="12dp"
+                        app:boxStrokeColor="@color/ps_cyan">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etPackBaseUrl"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/jetbrains_mono"
+                            android:inputType="textUri"
+                            android:maxLines="1"
+                            android:textColor="@color/ps_text_primary"
+                            android:textSize="11sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSavePackBaseUrl"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/space_grotesk"
+                        android:text="Save"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ps_cyan"
+                        app:backgroundTint="@color/ps_surface_elevated"
+                        app:cornerRadius="12dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layoutPackListContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

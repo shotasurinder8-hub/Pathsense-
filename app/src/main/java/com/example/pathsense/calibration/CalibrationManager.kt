@@ -1,6 +1,8 @@
 package com.example.pathsense.calibration
 
 import android.content.Context
+import com.example.pathsense.audio.TierVibrationConfig
+import com.example.pathsense.audio.VibrationPatternPreset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +20,10 @@ data class CalibrationSettings(
     val nearThresholdMeters: Double = 0.65, // Danger / Stop alert
     val mediumThresholdMeters: Double = 1.60, // Caution alert
     val farThresholdMeters: Double = 3.20,  // Safe announcement cutoff
-    val micSensitivityTrim: Float = 1.0f    // 0.5f..2.0f
+    val micSensitivityTrim: Float = 1.0f,   // 0.5f..2.0f
+    val nearVibration: TierVibrationConfig = TierVibrationConfig.DEFAULT_NEAR,
+    val mediumVibration: TierVibrationConfig = TierVibrationConfig.DEFAULT_MEDIUM,
+    val farVibration: TierVibrationConfig = TierVibrationConfig.DEFAULT_FAR
 ) {
     /**
      * Enforces safe numeric bounds and ordering invariant: near < medium < far.
@@ -35,7 +40,10 @@ data class CalibrationSettings(
             nearThresholdMeters = near,
             mediumThresholdMeters = medium,
             farThresholdMeters = far,
-            micSensitivityTrim = micSensitivityTrim.coerceIn(0.5f, 2.0f)
+            micSensitivityTrim = micSensitivityTrim.coerceIn(0.5f, 2.0f),
+            nearVibration = nearVibration.normalized(),
+            mediumVibration = mediumVibration.normalized(),
+            farVibration = farVibration.normalized()
         )
     }
 }
@@ -75,9 +83,25 @@ class CalibrationManager(context: Context) {
             nearThresholdMeters = prefs.getFloat(KEY_NEAR_M, 0.65f).toDouble(),
             mediumThresholdMeters = prefs.getFloat(KEY_MED_M, 1.60f).toDouble(),
             farThresholdMeters = prefs.getFloat(KEY_FAR_M, 3.20f).toDouble(),
-            micSensitivityTrim = prefs.getFloat(KEY_MIC_TRIM, 1.0f)
+            micSensitivityTrim = prefs.getFloat(KEY_MIC_TRIM, 1.0f),
+            nearVibration = loadTier("vib_near", TierVibrationConfig.DEFAULT_NEAR),
+            mediumVibration = loadTier("vib_med", TierVibrationConfig.DEFAULT_MEDIUM),
+            farVibration = loadTier("vib_far", TierVibrationConfig.DEFAULT_FAR)
         )
         return raw.normalized()
+    }
+
+    private fun loadTier(prefix: String, default: TierVibrationConfig): TierVibrationConfig {
+        val preset = VibrationPatternPreset.fromId(
+            prefs.getString("${prefix}_preset", default.preset.id),
+            default.preset
+        )
+        return TierVibrationConfig(
+            preset = preset,
+            pulseMs = prefs.getInt("${prefix}_pulse", default.pulseMs),
+            repeatCount = prefs.getInt("${prefix}_repeat", default.repeatCount),
+            intensity = prefs.getInt("${prefix}_intensity", default.intensity)
+        ).normalized()
     }
 
     private fun save(value: CalibrationSettings) {
@@ -91,8 +115,20 @@ class CalibrationManager(context: Context) {
             .putFloat(KEY_MED_M, value.mediumThresholdMeters.toFloat())
             .putFloat(KEY_FAR_M, value.farThresholdMeters.toFloat())
             .putFloat(KEY_MIC_TRIM, value.micSensitivityTrim)
+            .saveTier("vib_near", value.nearVibration)
+            .saveTier("vib_med", value.mediumVibration)
+            .saveTier("vib_far", value.farVibration)
             .apply()
     }
+
+    private fun android.content.SharedPreferences.Editor.saveTier(
+        prefix: String,
+        config: TierVibrationConfig
+    ): android.content.SharedPreferences.Editor = this
+        .putString("${prefix}_preset", config.preset.id)
+        .putInt("${prefix}_pulse", config.pulseMs)
+        .putInt("${prefix}_repeat", config.repeatCount)
+        .putInt("${prefix}_intensity", config.intensity)
 
     companion object {
         private const val PREFS_NAME = "pathsense_calibration"

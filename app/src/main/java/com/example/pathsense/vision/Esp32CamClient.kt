@@ -3,18 +3,22 @@ package com.example.pathsense.vision
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.max
 
 /**
- * Lightweight ESP32-CAM snapshot loader using stdlib HttpURLConnection (no OkHttp/Retrofit overhead).
- * Also supports Base64 frames, zero-permission Photo Picker URIs, and bundled demo images.
+ * Lightweight ESP32-CAM snapshot & image loader using stdlib HttpURLConnection.
+ * Preserves sharp resolution (1600px) and fixes EXIF orientation so currency numerals
+ * and text are never sent upside-down or sideways to Gemini Vision.
  */
 class Esp32CamClient {
 
@@ -83,8 +87,31 @@ class Esp32CamClient {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         val sample = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DIMENSION_PX)
-        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+        return fixExifRotation(decoded, bytes)
+    }
+
+    private fun fixExifRotation(bitmap: Bitmap, bytes: ByteArray): Bitmap {
+        val rotationDegrees = runCatching {
+            val exif = ExifInterface(ByteArrayInputStream(bytes))
+            when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        }.getOrDefault(0f)
+
+        if (rotationDegrees == 0f) return bitmap
+        return runCatching {
+            val matrix = Matrix().apply { postRotate(rotationDegrees) }
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+                .also { if (it !== bitmap) bitmap.recycle() }
+        }.getOrDefault(bitmap)
     }
 
     private fun calculateInSampleSize(width: Int, height: Int, maxDim: Int): Int {
@@ -99,6 +126,7 @@ class Esp32CamClient {
     companion object {
         private const val CONNECT_TIMEOUT_MS = 4_500
         private const val READ_TIMEOUT_MS = 6_000
-        private const val MAX_DIMENSION_PX = 1024
+        // Higher resolution keeps currency note numerals & micro-text razor sharp for Gemini Vision.
+        private const val MAX_DIMENSION_PX = 1600
     }
 }

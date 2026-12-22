@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="12dp"
+    android:paddingBottom="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/viewTierDot"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:background="@drawable/bg_status_dot" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvTierTitle"
+                style="@style/PathSenseDisplayTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Near • Danger"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvTierSummary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:fontFamily="@font/jetbrains_mono"
+                android:text="Rapid • 140 ms × 3 • 100%"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTierTest"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:fontFamily="@font/space_grotesk"
+            android:minWidth="64dp"
+            android:text="Test"
+            android:textAllCaps="false"
+            android:textColor="@color/ps_text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/ps_surface_elevated"
+            app:cornerRadius="12dp"
+            app:icon="@drawable/ic_vibrate"
+            app:iconSize="16dp"
+            app:iconTint="@color/ps_cyan" />
+    </LinearLayout>
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupTierPreset"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="6dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetOff"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Off"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetGentle"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Gentle"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetSingle"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Single"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetDouble"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Double"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetRapid"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Rapid"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetHeartbeat"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Heartbeat"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetLong"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Long"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPresetCustom"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/space_grotesk"
+                android:minHeight="48dp"
+                android:text="Custom"
+                android:textColor="@color/chip_lang_text"
+                android:textSize="12sp"
+                app:checkedIconVisible="false"
+                app:chipBackgroundColor="@color/chip_lang_bg"
+                app:chipCornerRadius="999dp"
+                app:chipStrokeColor="@color/chip_lang_stroke"
+                app:chipStrokeWidth="1dp" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+
+    <!-- Custom Waveform Sliders (shown when Custom preset is selected) -->
+    <LinearLayout
+        android:id="@+id/layoutCustomSliders"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_lang_segment"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvPulseLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Pulse length"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvPulseValue"
+                style="@style/PathSenseMonoValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="140 ms"
+                android:textColor="@color/ps_cyan"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sliderPulseMs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="20"
+            android:value="140"
+            android:valueFrom="40"
+            android:valueTo="400"
+            app:thumbColor="@color/ps_cyan"
+            app:trackColorActive="@color/ps_cyan"
+            app:trackColorInactive="@color/ps_stroke" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvRepeatsLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Repeats"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvRepeatsValue"
+                style="@style/PathSenseMonoValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="3×"
+                android:textColor="@color/ps_cyan"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sliderRepeats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:value="3"
+            android:valueFrom="1"
+            android:valueTo="4"
+            app:thumbColor="@color/ps_cyan"
+            app:trackColorActive="@color/ps_cyan"
+            app:trackColorInactive="@color/ps_stroke" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvStrengthLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Strength"
+                android:textColor="@color/ps_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvStrengthValue"
+                style="@style/PathSenseMonoValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="100%"
+                android:textColor="@color/ps_cyan"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sliderStrength"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="5"
+            android:value="100"
+            android:valueFrom="20"
+            android:valueTo="100"
+            app:thumbColor="@color/ps_cyan"
+            app:trackColorActive="@color/ps_cyan"
+            app:trackColorInactive="@color/ps_stroke" />
+    </LinearLayout>
+</LinearLayout>

@@ -6,14 +6,18 @@ import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +26,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,29 +48,57 @@ import com.example.pathsense.model.AiResultState
 import com.example.pathsense.model.AppLanguage
 import com.example.pathsense.model.BtConnectionState
 import com.example.pathsense.model.HazardLevel
+import com.example.pathsense.model.LocalizedStrings
 import com.example.pathsense.model.PathSenseUiState
+import com.example.pathsense.model.ScanMode
 import com.example.pathsense.model.VoiceState
+import com.example.pathsense.packs.OfflinePackManager
+import com.example.pathsense.packs.OfflineStorageSummary
+import com.example.pathsense.packs.PackInstallState
 import com.example.pathsense.safety.AlertLogEntry
 import com.example.pathsense.safety.SavedContact
+import com.example.pathsense.ui.VibrationTierBinder
 import com.example.pathsense.vision.configureAppCheck
 import com.example.pathsense.voice.OfflineVoiceCommandManager
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val viewModel: PathSenseViewModel by viewModels()
     private lateinit var voiceManager: OfflineVoiceCommandManager
+    private lateinit var vibNearBinder: VibrationTierBinder
+    private lateinit var vibMediumBinder: VibrationTierBinder
+    private lateinit var vibFarBinder: VibrationTierBinder
 
     private var isListeningVoice = false
     private var suppressSliderCallback = false
+    private var suppressLangCallback = false
     private var lastHeroBgRes = 0
     private var currentTabId = 0
     private var lastAlertLogKey = ""
     private var lastContactsKey = ""
+    private var lastPackListKey = ""
+    private var lastAppliedLang: AppLanguage? = null
+    private var isCopiedTemp = false
+    private var detailedReportExpanded = false
+    private var pendingImportPackId: String? = null
+    private var usingNativeExternalMic = false
+
+    // CameraX live real-time capture state
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var imageCapture: ImageCapture? = null
+    private var activeCamera: Camera? = null
+    private var liveTorchOn = false
+    private var autoScanJob: Job? = null
+    private val cameraExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     // Zero-permission Android Photo Picker fallback for stage demos.
     private val pickPhotoLauncher = registerForActivityResult(
@@ -67,6 +106,20 @@ class MainActivity : AppCompatActivity() {
     ) { uri ->
         if (uri != null) {
             viewModel.loadPickedPhoto(uri)
+        }
+    }
+
+    // Zero-permission SAF OpenDocument importer for modular local offline model packs.
+    private val importPackLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val packId = pendingImportPackId
+        pendingImportPackId = null
+        if (uri != null && !packId.isNullOrBlank()) {
+            Toast.makeText(this, "Importing & hashing pack…", Toast.LENGTH_SHORT).show()
+            viewModel.importLocalPack(packId, uri) { msg ->
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -108,7 +161,23 @@ class MainActivity : AppCompatActivity() {
         } else {
             Toast.makeText(
                 this,
-                "Microphone permission needed for offline voice commands.",
+                "Microphone permission needed for voice commands.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setLiveCameraMode(true)
+            startCameraPreview()
+        } else {
+            viewModel.setLiveCameraMode(false)
+            Toast.makeText(
+                this,
+                "Camera permission denied. Photo picker mode remains available.",
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -206,16 +275,27 @@ class MainActivity : AppCompatActivity() {
         if (tabId == R.id.nav_calibrate) {
             viewModel.refreshAudioRoutes()
         }
+        if (tabId == R.id.nav_camera && viewModel.uiState.value.liveCameraMode) {
+            ensureCameraPermissionAndStart()
+        } else {
+            stopCameraPreview()
+        }
         binding.contentScrollView.scrollTo(0, 0)
     }
 
     private fun setupHeaderControls() {
+        // Hydrate initial persisted language without triggering spoken feedback on launch.
+        syncLanguageChip(viewModel.uiState.value.language)
+        applyLocalizedStrings(viewModel.uiState.value.language)
+
         binding.chipGroupLanguage.setOnCheckedStateChangeListener { _, checkedIds ->
-            when (checkedIds.firstOrNull()) {
-                R.id.chipLangHi -> viewModel.setLanguage(AppLanguage.HINDI)
-                R.id.chipLangPa -> viewModel.setLanguage(AppLanguage.PUNJABI)
-                else -> viewModel.setLanguage(AppLanguage.ENGLISH)
+            if (suppressLangCallback) return@setOnCheckedStateChangeListener
+            val lang = when (checkedIds.firstOrNull()) {
+                R.id.chipLangHi -> AppLanguage.HINDI
+                R.id.chipLangPa -> AppLanguage.PUNJABI
+                else -> AppLanguage.ENGLISH
             }
+            viewModel.setLanguage(lang, speakFeedback = true)
         }
         binding.tvGlobalSosBanner.setOnClickListener {
             binding.bottomNav.selectedItemId = R.id.nav_sos
@@ -231,10 +311,28 @@ class MainActivity : AppCompatActivity() {
         live.btnSpeakDistance.setOnClickListener { viewModel.speakCurrentDistance(urgent = true) }
 
         live.btnVoiceCommand.setOnClickListener {
+            hideKeyboardAndClearFocus()
             if (isListeningVoice) {
-                voiceManager.stopListening()
+                if (usingNativeExternalMic) {
+                    viewModel.finishNativeMicCapture()
+                } else {
+                    voiceManager.stopListening()
+                }
             } else {
                 requestMicAndListen()
+            }
+        }
+        live.btnVoiceCommand.setOnLongClickListener {
+            if (isListeningVoice) {
+                if (usingNativeExternalMic) {
+                    viewModel.cancelNativeMicCapture()
+                } else {
+                    voiceManager.cancelListening()
+                }
+                Toast.makeText(this, "Voice capture canceled", Toast.LENGTH_SHORT).show()
+                true
+            } else {
+                false
             }
         }
 
@@ -272,20 +370,56 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupCameraTabControls() {
         val cam = binding.tabCamera
+        cam.btnCamModeLive.setOnClickListener {
+            ensureCameraPermissionAndStart()
+        }
+        cam.btnCamModePhoto.setOnClickListener {
+            viewModel.setLiveCameraMode(false)
+            stopCameraPreview()
+        }
+        cam.chipGroupScanMode.setOnCheckedStateChangeListener { _, checkedIds ->
+            val mode = when (checkedIds.firstOrNull()) {
+                R.id.chipScanCurrency -> ScanMode.CURRENCY
+                R.id.chipScanScene -> ScanMode.SCENE
+                else -> ScanMode.AUTO
+            }
+            viewModel.setScanMode(mode)
+        }
+        cam.switchAutoScan.setOnCheckedChangeListener { _, checked ->
+            viewModel.setAutoScanEnabled(checked)
+            updateAutoScanLoop(checked)
+        }
+        cam.btnLiveTorch.setOnClickListener {
+            val camera = activeCamera ?: return@setOnClickListener
+            liveTorchOn = !liveTorchOn
+            camera.cameraControl.enableTorch(liveTorchOn)
+            val tint = if (liveTorchOn) R.color.ps_bg else R.color.ps_amber
+            val bgTint = if (liveTorchOn) R.color.ps_amber else R.color.ps_surface_elevated
+            cam.btnLiveTorch.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(this, tint))
+            cam.btnLiveTorch.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, bgTint))
+        }
         cam.btnFetchEsp32.setOnClickListener {
             val url = cam.etEsp32Url.text?.toString().orEmpty()
             viewModel.fetchEsp32Snapshot(url)
         }
         cam.btnPickPhoto.setOnClickListener {
+            viewModel.setLiveCameraMode(false)
+            stopCameraPreview()
             pickPhotoLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         }
         cam.btnUseDemoScene.setOnClickListener {
+            viewModel.setLiveCameraMode(false)
+            stopCameraPreview()
             viewModel.loadDemoScene()
         }
         cam.btnDetectCurrencyScene.setOnClickListener {
-            viewModel.detectCurrencyOrScene()
+            if (viewModel.uiState.value.liveCameraMode && imageCapture != null) {
+                captureAndScanLiveFrame(quietOnError = false)
+            } else {
+                viewModel.detectCurrencyOrScene()
+            }
         }
         cam.btnSpeakAiResult.setOnClickListener {
             viewModel.speakLastAiResult()
@@ -293,6 +427,33 @@ class MainActivity : AppCompatActivity() {
         cam.btnToggleCamUrl.setOnClickListener {
             val showing = cam.layoutEsp32UrlContainer.visibility == View.VISIBLE
             cam.layoutEsp32UrlContainer.visibility = if (showing) View.GONE else View.VISIBLE
+        }
+        cam.btnSelectCamera.setOnClickListener {
+            showCameraPickerDialog()
+        }
+        cam.btnSelectMic.setOnClickListener {
+            showMicPickerDialog()
+        }
+        cam.switchOfflineAudit.setOnCheckedChangeListener { _, checked ->
+            viewModel.setPreferOfflineAudit(checked)
+        }
+        cam.btnToggleDetailedReport.setOnClickListener {
+            detailedReportExpanded = !detailedReportExpanded
+            cam.tvAiDetailedReport.visibility = if (detailedReportExpanded) View.VISIBLE else View.GONE
+            cam.btnToggleDetailedReport.text = if (detailedReportExpanded) "Hide Report" else "Full Report"
+        }
+        cam.btnCancelAi.setOnClickListener {
+            viewModel.cancelActiveAi()
+        }
+        cam.btnCancelAsk.setOnClickListener {
+            viewModel.cancelActiveAsk()
+        }
+        cam.btnAskSubmit.setOnClickListener {
+            val question = cam.etAskQuestion.text?.toString().orEmpty().trim()
+            if (question.isNotEmpty()) {
+                hideKeyboardAndClearFocus()
+                viewModel.askPathSense(question)
+            }
         }
     }
 
@@ -303,12 +464,15 @@ class MainActivity : AppCompatActivity() {
         sos.btnCopyCoords.setOnClickListener {
             val copied = viewModel.copyCurrentCoordinates()
             if (copied) {
-                sos.btnCopyCoords.setText(R.string.btn_copied_coords)
+                val strings = LocalizedStrings.forLanguage(viewModel.uiState.value.language)
+                isCopiedTemp = true
+                sos.btnCopyCoords.text = strings.btnCopied
                 Toast.makeText(this, "Coordinates copied for Google Maps", Toast.LENGTH_SHORT)
                     .show()
                 lifecycleScope.launch {
                     delay(1800L)
-                    sos.btnCopyCoords.setText(R.string.btn_copy_coords)
+                    isCopiedTemp = false
+                    sos.btnCopyCoords.text = LocalizedStrings.forLanguage(viewModel.uiState.value.language).btnCopyLocation
                 }
             } else {
                 Toast.makeText(this, "No coordinates available yet", Toast.LENGTH_SHORT).show()
@@ -437,6 +601,48 @@ class MainActivity : AppCompatActivity() {
                 viewModel.updateCalibration { it.copy(farThresholdMeters = value.toDouble()) }
             }
         }
+
+        // Customizable per-tier vibration patterns (Near / Medium / Far)
+        vibNearBinder = VibrationTierBinder(
+            binding = cal.vibTierNear,
+            hazard = HazardLevel.DANGER,
+            accentColorRes = R.color.ps_red,
+            onConfigChanged = { cfg ->
+                viewModel.updateCalibration { it.copy(nearVibration = cfg) }
+                viewModel.previewVibrationTier(HazardLevel.DANGER, speakAudio = false)
+            },
+            onTestClicked = {
+                viewModel.previewVibrationTier(HazardLevel.DANGER, speakAudio = true)
+            }
+        )
+        vibMediumBinder = VibrationTierBinder(
+            binding = cal.vibTierMedium,
+            hazard = HazardLevel.CAUTION,
+            accentColorRes = R.color.ps_amber,
+            onConfigChanged = { cfg ->
+                viewModel.updateCalibration { it.copy(mediumVibration = cfg) }
+                viewModel.previewVibrationTier(HazardLevel.CAUTION, speakAudio = false)
+            },
+            onTestClicked = {
+                viewModel.previewVibrationTier(HazardLevel.CAUTION, speakAudio = true)
+            }
+        )
+        vibFarBinder = VibrationTierBinder(
+            binding = cal.vibTierFar,
+            hazard = HazardLevel.SAFE,
+            accentColorRes = R.color.ps_green,
+            onConfigChanged = { cfg ->
+                viewModel.updateCalibration { it.copy(farVibration = cfg) }
+                viewModel.previewVibrationTier(HazardLevel.SAFE, speakAudio = false)
+            },
+            onTestClicked = {
+                viewModel.previewVibrationTier(HazardLevel.SAFE, speakAudio = true)
+            }
+        )
+        val strings = LocalizedStrings.forLanguage(viewModel.uiState.value.language)
+        vibNearBinder.applyStrings(strings)
+        vibMediumBinder.applyStrings(strings)
+        vibFarBinder.applyStrings(strings)
         cal.sliderMicTrim.addOnChangeListener { _, value, fromUser ->
             if (fromUser && !suppressSliderCallback) {
                 voiceManager.micSensitivityTrim = value
@@ -447,6 +653,34 @@ class MainActivity : AppCompatActivity() {
             viewModel.resetCalibrationToDefault()
             voiceManager.micSensitivityTrim = 1.0f
             Toast.makeText(this, "Calibration reset to defaults", Toast.LENGTH_SHORT).show()
+        }
+
+        // Offline Packs & Storage Manager card controls
+        cal.btnToggleOfflinePacks.setOnClickListener {
+            val showing = cal.layoutOfflinePacksContainer.visibility == View.VISIBLE
+            cal.layoutOfflinePacksContainer.visibility = if (showing) View.GONE else View.VISIBLE
+            cal.btnToggleOfflinePacks.text = if (showing) "Manage" else "Hide"
+            if (!showing) {
+                cal.etPackBaseUrl.setText(viewModel.packManager.getBaseDownloadUrl())
+                viewModel.packManager.refreshSummary()
+            }
+        }
+        cal.btnClearScanCache.setOnClickListener {
+            val cleared = viewModel.clearScanCache()
+            Toast.makeText(this, "Cleared $cleared cached scan frames", Toast.LENGTH_SHORT).show()
+        }
+        cal.btnReleaseModels.setOnClickListener {
+            viewModel.releaseLoadedModels()
+            Toast.makeText(this, "Unloaded lazy model handles from RAM", Toast.LENGTH_SHORT).show()
+        }
+        cal.btnSavePackBaseUrl.setOnClickListener {
+            val url = cal.etPackBaseUrl.text?.toString().orEmpty().trim()
+            viewModel.setPackBaseUrl(url)
+            Toast.makeText(
+                this,
+                if (url.isBlank()) "Cleared pack server URL (use Import Pack)" else "Saved pack server URL",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -539,6 +773,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderState(state: PathSenseUiState) {
+        val strings = LocalizedStrings.forLanguage(state.language)
+        if (lastAppliedLang != state.language) {
+            syncLanguageChip(state.language)
+            applyLocalizedStrings(state.language)
+        }
+
         // Keep Screen On toggle
         if (state.keepScreenOn) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -548,6 +788,7 @@ class MainActivity : AppCompatActivity() {
 
         // Global SOS Banner & Fall Countdown Banner
         binding.tvGlobalSosBanner.visibility = if (state.sosActive) View.VISIBLE else View.GONE
+        binding.tvGlobalSosBanner.text = strings.sosActive
         val countdown = state.fallCountdownSeconds
         if (countdown != null) {
             binding.layoutFallBanner.visibility = View.VISIBLE
@@ -557,12 +798,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         // Header Bluetooth Badge
-        val (btBadgeText, btBadgeColor) = when (val bt = state.btState) {
-            is BtConnectionState.Connected -> "Connected" to R.color.ps_green
-            is BtConnectionState.Connecting -> "Pairing…" to R.color.ps_amber
-            is BtConnectionState.Reconnecting -> "Reconnecting…" to R.color.ps_amber
-            is BtConnectionState.Error -> "Link Error" to R.color.ps_red
-            BtConnectionState.Disconnected -> getString(R.string.bt_disconnected) to R.color.ps_text_secondary
+        val (btBadgeText, btBadgeColor) = when (state.btState) {
+            is BtConnectionState.Connected -> strings.btConnected to R.color.ps_green
+            is BtConnectionState.Connecting -> strings.btPairing to R.color.ps_amber
+            is BtConnectionState.Reconnecting -> strings.btReconnecting to R.color.ps_amber
+            is BtConnectionState.Error -> strings.btError to R.color.ps_red
+            BtConnectionState.Disconnected -> strings.btOffline to R.color.ps_text_secondary
         }
         val btColorInt = ContextCompat.getColor(this, btBadgeColor)
         binding.tvHeaderBtBadge.text = btBadgeText
@@ -588,10 +829,10 @@ class MainActivity : AppCompatActivity() {
         live.progressProximity.progressTintList = ColorStateList.valueOf(accentColor)
 
         live.tvHazardBadge.text = when (state.hazardLevel) {
-            HazardLevel.DANGER -> getString(R.string.status_danger)
-            HazardLevel.CAUTION -> getString(R.string.status_caution)
-            HazardLevel.SAFE -> getString(R.string.status_clear)
-            HazardLevel.UNKNOWN -> getString(R.string.status_waiting)
+            HazardLevel.DANGER -> strings.statusStop
+            HazardLevel.CAUTION -> strings.statusCareful
+            HazardLevel.SAFE -> strings.statusSafe
+            HazardLevel.UNKNOWN -> strings.statusWaiting
         }
 
         if (dist != null) {
@@ -599,11 +840,11 @@ class MainActivity : AppCompatActivity() {
             live.tvDistanceHint.text = TtsLocaleManager.buildObstacleMessage(
                 dist, state.hazardLevel, state.language
             )
-            // Inverse progress bar: closer obstacle = fuller urgency bar.
             val urgency = ((1.0 - (dist / 5.0)).coerceIn(0.0, 1.0) * 100).toInt()
             live.progressProximity.progress = urgency
         } else {
             live.tvDistanceReadout.text = getString(R.string.distance_placeholder)
+            live.tvDistanceHint.text = strings.waitingHint
             live.progressProximity.progress = 0
         }
         live.tvRawPacket.text = getString(R.string.raw_packet_prefix, state.lastRawPacket)
@@ -615,23 +856,45 @@ class MainActivity : AppCompatActivity() {
         val whiteInt = ContextCompat.getColor(this, R.color.ps_white)
         when (val voice = state.voiceState) {
             is VoiceState.Listening -> {
-                live.btnVoiceCommand.setText(R.string.voice_stop)
+                isListeningVoice = true
+                live.btnVoiceCommand.text = strings.voiceStop
                 live.btnVoiceCommand.backgroundTintList = ColorStateList.valueOf(redInt)
                 live.btnVoiceCommand.setTextColor(whiteInt)
                 live.btnVoiceCommand.iconTint = ColorStateList.valueOf(whiteInt)
-                live.tvVoiceStatus.text = "Listening (${voice.language.displayLabel})… say SOS, Distance, or Note"
+                val micTag = if (usingNativeExternalMic) "EXT MIC" else voice.language.displayLabel
+                live.tvVoiceStatus.text = "${strings.voiceListening} ($micTag) • Hold to cancel"
                 live.tvVoiceStatus.setTextColor(redInt)
             }
-            is VoiceState.Recognized -> {
-                live.btnVoiceCommand.setText(R.string.voice_tap_to_speak)
+            is VoiceState.Processing -> {
+                isListeningVoice = false
+                live.btnVoiceCommand.text = strings.voiceTapToSpeak
                 live.btnVoiceCommand.backgroundTintList = ColorStateList.valueOf(cyanInt)
                 live.btnVoiceCommand.setTextColor(bgInt)
                 live.btnVoiceCommand.iconTint = ColorStateList.valueOf(bgInt)
-                live.tvVoiceStatus.text = "Heard: \"${voice.transcript}\""
+                live.tvVoiceStatus.text = voice.label
+                live.tvVoiceStatus.setTextColor(cyanInt)
+            }
+            is VoiceState.Recognized -> {
+                isListeningVoice = false
+                live.btnVoiceCommand.text = strings.voiceTapToSpeak
+                live.btnVoiceCommand.backgroundTintList = ColorStateList.valueOf(cyanInt)
+                live.btnVoiceCommand.setTextColor(bgInt)
+                live.btnVoiceCommand.iconTint = ColorStateList.valueOf(bgInt)
+                live.tvVoiceStatus.text = "✓ \"${voice.transcript}\""
                 live.tvVoiceStatus.setTextColor(ContextCompat.getColor(this, R.color.ps_green))
             }
+            VoiceState.Canceled -> {
+                isListeningVoice = false
+                live.btnVoiceCommand.text = strings.voiceTapToSpeak
+                live.btnVoiceCommand.backgroundTintList = ColorStateList.valueOf(cyanInt)
+                live.btnVoiceCommand.setTextColor(bgInt)
+                live.btnVoiceCommand.iconTint = ColorStateList.valueOf(bgInt)
+                live.tvVoiceStatus.text = "Canceled • ${strings.voiceReady}"
+                live.tvVoiceStatus.setTextColor(ContextCompat.getColor(this, R.color.ps_text_secondary))
+            }
             is VoiceState.Error -> {
-                live.btnVoiceCommand.setText(R.string.voice_tap_to_speak)
+                isListeningVoice = false
+                live.btnVoiceCommand.text = strings.voiceTapToSpeak
                 live.btnVoiceCommand.backgroundTintList = ColorStateList.valueOf(cyanInt)
                 live.btnVoiceCommand.setTextColor(bgInt)
                 live.btnVoiceCommand.iconTint = ColorStateList.valueOf(bgInt)
@@ -639,11 +902,12 @@ class MainActivity : AppCompatActivity() {
                 live.tvVoiceStatus.setTextColor(ContextCompat.getColor(this, R.color.ps_amber))
             }
             VoiceState.Idle -> {
-                live.btnVoiceCommand.setText(R.string.voice_tap_to_speak)
+                isListeningVoice = false
+                live.btnVoiceCommand.text = strings.voiceTapToSpeak
                 live.btnVoiceCommand.backgroundTintList = ColorStateList.valueOf(cyanInt)
                 live.btnVoiceCommand.setTextColor(bgInt)
                 live.btnVoiceCommand.iconTint = ColorStateList.valueOf(bgInt)
-                live.tvVoiceStatus.text = "Ready • Works offline in all 3 languages"
+                live.tvVoiceStatus.text = strings.voiceReady
                 live.tvVoiceStatus.setTextColor(ContextCompat.getColor(this, R.color.ps_text_secondary))
             }
         }
@@ -659,46 +923,147 @@ class MainActivity : AppCompatActivity() {
         // BT Card status detail
         live.tvSimActiveTag.visibility = if (state.simulatorEnabled) View.VISIBLE else View.GONE
         live.tvBtStatusDetail.text = when (val bt = state.btState) {
-            is BtConnectionState.Connected -> "Connected to ${bt.deviceName}"
-            is BtConnectionState.Connecting -> "Connecting to ${bt.deviceName}…"
-            is BtConnectionState.Reconnecting -> "Reconnecting to ${bt.deviceName}…"
+            is BtConnectionState.Connected -> "${strings.btConnected}: ${bt.deviceName}"
+            is BtConnectionState.Connecting -> "${strings.btPairing} ${bt.deviceName}"
+            is BtConnectionState.Reconnecting -> "${strings.btReconnecting} ${bt.deviceName}"
             is BtConnectionState.Error -> bt.message
-            BtConnectionState.Disconnected -> "No sensor connected. Turn on Practice Mode below to test."
+            BtConnectionState.Disconnected -> strings.btDetailOffline
         }
 
-        // Camera Tab
+        // Camera Tab — Live vs Photo controls + AI verification badges
         val cam = binding.tabCamera
-        cam.tvPreviewSource.text = state.previewSourceLabel
+        val liveMode = state.liveCameraMode
+        cam.tvPreviewSource.text = if (liveMode) "LIVE" else state.previewSourceLabel
+        cam.cameraPreviewView.visibility = if (liveMode) View.VISIBLE else View.GONE
+        cam.btnLiveTorch.visibility = if (liveMode) View.VISIBLE else View.GONE
+        cam.switchAutoScan.visibility = if (liveMode) View.VISIBLE else View.GONE
+        cam.ivCamPreview.visibility = if (liveMode) View.GONE else View.VISIBLE
+        if (cam.switchAutoScan.isChecked != state.autoScanEnabled) {
+            cam.switchAutoScan.isChecked = state.autoScanEnabled
+        }
+        cam.btnDetectCurrencyScene.text = if (liveMode) strings.btnScanNow else strings.btnDescribe
+
+        val elevInt = ContextCompat.getColor(this, R.color.ps_surface_elevated)
+        val primaryTextInt = ContextCompat.getColor(this, R.color.ps_text_primary)
+        if (liveMode) {
+            cam.btnCamModeLive.backgroundTintList = ColorStateList.valueOf(cyanInt)
+            cam.btnCamModeLive.setTextColor(bgInt)
+            cam.btnCamModeLive.iconTint = ColorStateList.valueOf(bgInt)
+            cam.btnCamModePhoto.backgroundTintList = ColorStateList.valueOf(elevInt)
+            cam.btnCamModePhoto.setTextColor(primaryTextInt)
+        } else {
+            cam.btnCamModePhoto.backgroundTintList = ColorStateList.valueOf(cyanInt)
+            cam.btnCamModePhoto.setTextColor(bgInt)
+            cam.btnCamModeLive.backgroundTintList = ColorStateList.valueOf(elevInt)
+            cam.btnCamModeLive.setTextColor(primaryTextInt)
+            cam.btnCamModeLive.iconTint = ColorStateList.valueOf(cyanInt)
+        }
+
+        // Hardware routing button labels
+        val selectedCam = state.hardwareRouting.cameras.firstOrNull { it.cameraId == state.hardwareRouting.selectedCameraId }
+        cam.btnSelectCamera.text = "Cam: ${selectedCam?.label?.take(14) ?: "Back"}"
+        val selectedMic = state.hardwareRouting.mics.firstOrNull { it.deviceId == state.hardwareRouting.selectedMicId }
+        cam.btnSelectMic.text = "Mic: ${selectedMic?.label?.take(14) ?: "Built-in"}"
+        if (cam.switchOfflineAudit.isChecked != state.preferOfflineAudit) {
+            cam.switchOfflineAudit.isChecked = state.preferOfflineAudit
+        }
+
         when (val ai = state.aiState) {
             AiResultState.Idle -> {
                 cam.progressAi.visibility = View.GONE
+                cam.btnCancelAi.visibility = View.GONE
+                cam.tvAiConfidenceBadge.visibility = View.GONE
+                cam.tvAiDetailNote.visibility = View.GONE
+                cam.btnToggleDetailedReport.visibility = View.GONE
+                cam.tvAiDetailedReport.visibility = View.GONE
                 cam.tvAiSourceBadge.text = "READY"
                 cam.tvAiSourceBadge.setTextColor(ContextCompat.getColor(this, R.color.ps_text_secondary))
+                cam.tvAiResultText.text = strings.resultPlaceholder
             }
             AiResultState.Loading -> {
                 cam.progressAi.visibility = View.VISIBLE
-                cam.tvAiSourceBadge.text = "ANALYZING"
-                cam.tvAiSourceBadge.setTextColor(ContextCompat.getColor(this, R.color.ps_cyan))
-                cam.tvAiResultText.text = getString(R.string.ai_analyzing)
+                cam.btnCancelAi.visibility = View.VISIBLE
+                cam.tvAiConfidenceBadge.visibility = View.GONE
+                cam.btnToggleDetailedReport.visibility = View.GONE
+                cam.tvAiDetailedReport.visibility = View.GONE
+                cam.tvAiSourceBadge.text = if (state.preferOfflineAudit) "OFFLINE AUDIT" else "INSPECTING"
+                cam.tvAiSourceBadge.setTextColor(cyanInt)
+                cam.tvAiResultText.text = strings.analyzing
             }
             is AiResultState.Success -> {
-                cam.progressAi.visibility = View.GONE
+                cam.progressAi.visibility = if (ai.isStreaming) View.VISIBLE else View.GONE
+                cam.btnCancelAi.visibility = if (ai.isStreaming) View.VISIBLE else View.GONE
                 cam.tvAiSourceBadge.text = ai.sourceLabel
                 val color = if (ai.isOfflineFallback) R.color.ps_amber else R.color.ps_green
                 cam.tvAiSourceBadge.setTextColor(ContextCompat.getColor(this, color))
                 cam.tvAiResultText.text = ai.text
+
+                if (!ai.confidenceBadge.isNullOrBlank()) {
+                    cam.tvAiConfidenceBadge.visibility = View.VISIBLE
+                    cam.tvAiConfidenceBadge.text = ai.confidenceBadge
+                    val upper = ai.confidenceBadge.uppercase(Locale.US)
+                    val confColor = when {
+                        "UNFIT" in upper || "LOW" in upper || "UNREADABLE" in upper -> R.color.ps_red
+                        "TAPED" in upper || "DAMAGED" in upper || "MEDIUM" in upper || "DEMO" in upper || "MINOR" in upper -> R.color.ps_amber
+                        else -> R.color.ps_green
+                    }
+                    cam.tvAiConfidenceBadge.setTextColor(ContextCompat.getColor(this, confColor))
+                } else {
+                    cam.tvAiConfidenceBadge.visibility = View.GONE
+                }
+                if (!ai.detailNote.isNullOrBlank()) {
+                    cam.tvAiDetailNote.visibility = View.VISIBLE
+                    cam.tvAiDetailNote.text = ai.detailNote
+                } else {
+                    cam.tvAiDetailNote.visibility = View.GONE
+                }
+                if (!ai.detailedReport.isNullOrBlank()) {
+                    cam.btnToggleDetailedReport.visibility = View.VISIBLE
+                    cam.btnToggleDetailedReport.text = if (detailedReportExpanded) "Hide Report" else "Full Report"
+                    cam.tvAiDetailedReport.text = ai.detailedReport
+                    cam.tvAiDetailedReport.visibility = if (detailedReportExpanded) View.VISIBLE else View.GONE
+                } else {
+                    cam.btnToggleDetailedReport.visibility = View.GONE
+                    cam.tvAiDetailedReport.visibility = View.GONE
+                }
             }
             is AiResultState.Error -> {
                 cam.progressAi.visibility = View.GONE
-                cam.tvAiSourceBadge.text = "OFFLINE FALLBACK"
-                cam.tvAiSourceBadge.setTextColor(ContextCompat.getColor(this, R.color.ps_red))
-                cam.tvAiResultText.text = buildString {
-                    append(ai.message)
-                    if (!ai.fallbackSpoken.isNullOrBlank()) {
-                        append("\n\nSpoken fallback: ")
-                        append(ai.fallbackSpoken)
-                    }
-                }
+                cam.btnCancelAi.visibility = View.GONE
+                cam.tvAiConfidenceBadge.visibility = View.GONE
+                cam.tvAiDetailNote.visibility = View.GONE
+                cam.btnToggleDetailedReport.visibility = View.GONE
+                cam.tvAiDetailedReport.visibility = View.GONE
+                cam.tvAiSourceBadge.text = "RETRY"
+                cam.tvAiSourceBadge.setTextColor(redInt)
+                cam.tvAiResultText.text = ai.message
+            }
+        }
+
+        // Ask PathSense (Full untruncated streaming Gemini Assistant)
+        when (val ask = state.askState) {
+            AiResultState.Idle -> {
+                cam.progressAsk.visibility = View.GONE
+                cam.btnCancelAsk.visibility = View.GONE
+                cam.tvAskAnswer.visibility = View.GONE
+            }
+            AiResultState.Loading -> {
+                cam.progressAsk.visibility = View.VISIBLE
+                cam.btnCancelAsk.visibility = View.VISIBLE
+                cam.tvAskAnswer.visibility = View.VISIBLE
+                cam.tvAskAnswer.text = strings.analyzing
+            }
+            is AiResultState.Success -> {
+                cam.progressAsk.visibility = if (ask.isStreaming) View.VISIBLE else View.GONE
+                cam.btnCancelAsk.visibility = if (ask.isStreaming) View.VISIBLE else View.GONE
+                cam.tvAskAnswer.visibility = View.VISIBLE
+                cam.tvAskAnswer.text = ask.text
+            }
+            is AiResultState.Error -> {
+                cam.progressAsk.visibility = View.GONE
+                cam.btnCancelAsk.visibility = View.GONE
+                cam.tvAskAnswer.visibility = View.VISIBLE
+                cam.tvAskAnswer.text = ask.message
             }
         }
 
@@ -706,20 +1071,18 @@ class MainActivity : AppCompatActivity() {
         val sos = binding.tabSos
         if (state.sosActive) {
             sos.cardSosPanel.setCardBackgroundColor(ContextCompat.getColor(this, R.color.ps_red_dim))
-            sos.cardSosPanel.strokeColor = ContextCompat.getColor(this, R.color.ps_red)
-            sos.tvSosStatusBadge.text = getString(R.string.sos_status_active)
-            sos.btnSosToggle.text = getString(R.string.btn_clear_sos)
-            sos.btnSosToggle.backgroundTintList =
-                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ps_text_primary))
-            sos.btnSosToggle.setTextColor(ContextCompat.getColor(this, R.color.ps_bg))
+            sos.cardSosPanel.strokeColor = redInt
+            sos.tvSosStatusBadge.text = strings.sosActive
+            sos.btnSosToggle.text = strings.btnClearSos
+            sos.btnSosToggle.backgroundTintList = ColorStateList.valueOf(primaryTextInt)
+            sos.btnSosToggle.setTextColor(bgInt)
         } else {
-            sos.cardSosPanel.setCardBackgroundColor(ContextCompat.getColor(this, R.color.ps_surface_elevated))
+            sos.cardSosPanel.setCardBackgroundColor(elevInt)
             sos.cardSosPanel.strokeColor = ContextCompat.getColor(this, R.color.ps_stroke)
-            sos.tvSosStatusBadge.text = getString(R.string.sos_status_standby)
-            sos.btnSosToggle.text = getString(R.string.btn_trigger_sos)
-            sos.btnSosToggle.backgroundTintList =
-                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ps_red))
-            sos.btnSosToggle.setTextColor(ContextCompat.getColor(this, R.color.ps_white))
+            sos.tvSosStatusBadge.text = strings.sosReady
+            sos.btnSosToggle.text = strings.btnTriggerSos
+            sos.btnSosToggle.backgroundTintList = ColorStateList.valueOf(redInt)
+            sos.btnSosToggle.setTextColor(whiteInt)
         }
 
         val loc = state.location
@@ -727,7 +1090,7 @@ class MainActivity : AppCompatActivity() {
             val formatted = LocationCacheHelper.formatDecimal(loc)
             sos.tvGpsCoordinates.text = formatted
             sos.tvSosCoordsMirror.text = formatted
-            sos.tvGpsBadge.text = getString(if (loc.isLive) R.string.gps_badge_live else R.string.gps_badge_cached)
+            sos.tvGpsBadge.text = if (loc.isLive) strings.gpsLive else strings.gpsSaved
             sos.tvGpsBadge.setTextColor(
                 ContextCompat.getColor(this, if (loc.isLive) R.color.ps_green else R.color.ps_amber)
             )
@@ -736,9 +1099,9 @@ class MainActivity : AppCompatActivity() {
                 LocationCacheHelper.formatTimestamp(loc.timestampMs)
             )
         } else {
-            sos.tvGpsCoordinates.text = getString(R.string.gps_no_fix)
-            sos.tvSosCoordsMirror.text = "No GPS fix cached"
-            sos.tvGpsBadge.text = getString(R.string.gps_badge_none)
+            sos.tvGpsCoordinates.text = strings.gpsNoFix
+            sos.tvSosCoordsMirror.text = strings.gpsNone
+            sos.tvGpsBadge.text = strings.gpsNone
             sos.tvGpsBadge.setTextColor(ContextCompat.getColor(this, R.color.ps_amber))
             sos.tvGpsLastUpdated.text = getString(R.string.gps_last_updated, "—")
         }
@@ -768,15 +1131,16 @@ class MainActivity : AppCompatActivity() {
         if (home.switchSosStrobe.isChecked != state.sosStrobeEnabled) {
             home.switchSosStrobe.isChecked = state.sosStrobeEnabled
         }
+        val stringsNow = LocalizedStrings.forLanguage(state.language)
         if (state.torchOn) {
-            home.btnToggleTorch.setText(R.string.torch_turn_off)
+            home.btnToggleTorch.text = stringsNow.torchOff
             home.btnToggleTorch.backgroundTintList =
                 ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ps_amber))
             home.btnToggleTorch.setTextColor(ContextCompat.getColor(this, R.color.ps_bg))
             home.btnToggleTorch.iconTint =
                 ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ps_bg))
         } else {
-            home.btnToggleTorch.setText(R.string.torch_turn_on)
+            home.btnToggleTorch.text = stringsNow.torchOn
             home.btnToggleTorch.backgroundTintList =
                 ColorStateList.valueOf(ContextCompat.getColor(this, R.color.ps_surface_elevated))
             home.btnToggleTorch.setTextColor(ContextCompat.getColor(this, R.color.ps_text_primary))
@@ -789,6 +1153,142 @@ class MainActivity : AppCompatActivity() {
 
         // Dynamic Saved Contacts List (rebuilt only when list changes)
         renderSavedContacts(state.savedContacts)
+
+        // Dynamic Offline Packs & Storage Card
+        renderOfflinePacks(state.offlinePackSummary)
+    }
+
+    private fun renderOfflinePacks(summary: OfflineStorageSummary) {
+        val calView = binding.tabCalibrate
+        val manifestStr = OfflinePackManager.formatBytes(summary.manifestTotalBytes)
+        val installedStr = OfflinePackManager.formatBytes(summary.installedBytes)
+        val cacheStr = OfflinePackManager.formatBytes(summary.scanCacheBytes)
+        val freeStr = OfflinePackManager.formatBytes(summary.deviceFreeBytes)
+        calView.tvStorageSummary.text =
+            "Installed $installedStr / $manifestStr • Cache $cacheStr (${summary.scanCacheFrames} frames) • Free $freeStr"
+
+        val key = summary.packs.joinToString("|") {
+            "${it.spec.id}:${it.state}:${it.progressPercent}:${it.installedBytes}:${it.loadedInMemory}:${it.message}"
+        }
+        if (key == lastPackListKey) return
+        lastPackListKey = key
+
+        val container = calView.layoutPackListContainer
+        container.removeAllViews()
+        val primaryText = ContextCompat.getColor(this, R.color.ps_text_primary)
+        val secondaryText = ContextCompat.getColor(this, R.color.ps_text_secondary)
+        val cyan = ContextCompat.getColor(this, R.color.ps_cyan)
+        val amber = ContextCompat.getColor(this, R.color.ps_amber)
+        val green = ContextCompat.getColor(this, R.color.ps_green)
+        val red = ContextCompat.getColor(this, R.color.ps_red)
+        val elev = ContextCompat.getColor(this, R.color.ps_surface_elevated)
+
+        summary.packs.forEach { pack ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_pill_rounded)
+                setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dpToPx(8) }
+            }
+
+            val header = TextView(this).apply {
+                text = "${pack.spec.title} [${pack.spec.quantization}] • ${OfflinePackManager.formatBytes(pack.spec.sizeBytes)}"
+                textSize = 12f
+                setTextColor(primaryText)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            val desc = TextView(this).apply {
+                val ramBadge = if (pack.loadedInMemory) " • IN RAM" else ""
+                text = "${pack.state.name}$ramBadge — ${pack.message ?: pack.spec.description}"
+                textSize = 11f
+                setTextColor(
+                    when (pack.state) {
+                        PackInstallState.INSTALLED -> green
+                        PackInstallState.DOWNLOADING, PackInstallState.VERIFYING -> cyan
+                        PackInstallState.PAUSED -> amber
+                        PackInstallState.CORRUPTED, PackInstallState.ERROR -> red
+                        PackInstallState.NOT_INSTALLED -> secondaryText
+                    }
+                )
+            }
+            val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = pack.progressPercent
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(6)
+                ).apply { topMargin = dpToPx(6); bottomMargin = dpToPx(6) }
+            }
+
+            val actions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            val btnImport = MaterialButton(this).apply {
+                text = "Import"
+                isAllCaps = false
+                textSize = 11f
+                minHeight = dpToPx(48)
+                backgroundTintList = ColorStateList.valueOf(elev)
+                setTextColor(cyan)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dpToPx(4)
+                }
+                setOnClickListener {
+                    pendingImportPackId = pack.spec.id
+                    importPackLauncher.launch(arrayOf("*/*"))
+                }
+            }
+            val btnDlOrPause = MaterialButton(this).apply {
+                val isDownloading = pack.state == PackInstallState.DOWNLOADING
+                text = if (isDownloading) "Pause" else "Download"
+                isAllCaps = false
+                textSize = 11f
+                minHeight = dpToPx(48)
+                backgroundTintList = ColorStateList.valueOf(elev)
+                setTextColor(if (isDownloading) amber else primaryText)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dpToPx(4)
+                    marginEnd = dpToPx(4)
+                }
+                setOnClickListener {
+                    if (isDownloading) {
+                        viewModel.pausePack(pack.spec.id)
+                    } else {
+                        viewModel.downloadPack(pack.spec.id) { msg ->
+                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+            val btnVerifyOrDel = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                val installed = pack.state == PackInstallState.INSTALLED
+                text = if (installed) "Verify" else "Clear"
+                isAllCaps = false
+                textSize = 11f
+                minHeight = dpToPx(48)
+                setTextColor(if (installed) green else secondaryText)
+                setOnClickListener {
+                    if (installed) {
+                        viewModel.verifyPack(pack.spec.id) { msg ->
+                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        viewModel.deletePack(pack.spec.id)
+                    }
+                }
+            }
+
+            actions.addView(btnImport)
+            actions.addView(btnDlOrPause)
+            actions.addView(btnVerifyOrDel)
+            card.addView(header)
+            card.addView(desc)
+            card.addView(bar)
+            card.addView(actions)
+            container.addView(card)
+        }
     }
 
     private fun renderAlertLog(entries: List<AlertLogEntry>) {
@@ -965,6 +1465,26 @@ class MainActivity : AppCompatActivity() {
             calView.sliderMicTrim.value = micTrim
         }
         calView.progressMicLevel.progress = (state.micLevelNormalized * 100f).toInt().coerceIn(0, 100)
+
+        // Customizable vibration patterns (Near / Medium / Far)
+        val hasVibrator = viewModel.hasVibratorHardware
+        val hasAmp = viewModel.hasAmplitudeControl
+        val stringsNow = LocalizedStrings.forLanguage(state.language)
+        when {
+            !hasVibrator -> {
+                calView.tvVibHardwareNote.visibility = View.VISIBLE
+                calView.tvVibHardwareNote.text = stringsNow.vibNoHardware
+            }
+            !hasAmp -> {
+                calView.tvVibHardwareNote.visibility = View.VISIBLE
+                calView.tvVibHardwareNote.text = stringsNow.vibFixedStrengthNote
+            }
+            else -> calView.tvVibHardwareNote.visibility = View.GONE
+        }
+        vibNearBinder.render(cal.nearVibration, hasAmp)
+        vibMediumBinder.render(cal.mediumVibration, hasAmp)
+        vibFarBinder.render(cal.farVibration, hasAmp)
+
         suppressSliderCallback = false
     }
 
@@ -1025,11 +1545,352 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun hideKeyboardAndClearFocus() {
+        val focused = currentFocus ?: binding.root
+        focused.clearFocus()
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(binding.root.windowToken, 0)
+    }
+
     private fun startVoiceListening() {
-        voiceManager.startListening(viewModel.uiState.value.language)
+        // Always decouple mic button from text-input focus / OS keyboard voice typing.
+        hideKeyboardAndClearFocus()
+        if (viewModel.deviceRouting.isExternalMicSelected()) {
+            usingNativeExternalMic = true
+            viewModel.startNativeMicCapture()
+        } else {
+            usingNativeExternalMic = false
+            voiceManager.startListening(viewModel.uiState.value.language)
+        }
+    }
+
+    private fun showCameraPickerDialog() {
+        viewModel.deviceRouting.refreshDevices()
+        val routing = viewModel.deviceRouting.state.value
+        if (routing.cameras.isEmpty()) {
+            val usbMsg = if (routing.usbVideoDevices.isEmpty()) {
+                "No Camera2 or external USB video devices detected."
+            } else {
+                "Detected USB video device(s): ${routing.usbVideoDevices.joinToString(", ")}"
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Camera Routing")
+                .setMessage(usbMsg)
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val labels = routing.cameras.map { cam ->
+            val mark = if (cam.cameraId == routing.selectedCameraId) "✓ " else ""
+            val tag = if (cam.isExternal) " [EXTERNAL]" else ""
+            "$mark${cam.label}$tag"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Select Camera Input")
+            .setItems(labels) { _, which ->
+                viewModel.deviceRouting.selectCamera(routing.cameras[which].cameraId)
+                if (viewModel.uiState.value.liveCameraMode && currentTabId == R.id.nav_camera) {
+                    startCameraPreview()
+                }
+                Toast.makeText(this, "Camera: ${routing.cameras[which].label}", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showMicPickerDialog() {
+        viewModel.deviceRouting.refreshDevices()
+        val routing = viewModel.deviceRouting.state.value
+        if (routing.mics.isEmpty()) {
+            Toast.makeText(this, "No audio input microphones detected.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = routing.mics.map { mic ->
+            val mark = if (mic.deviceId == routing.selectedMicId) "✓ " else ""
+            val tag = if (mic.isExternal) " [EXTERNAL]" else ""
+            "$mark${mic.label}$tag"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Select Microphone Input")
+            .setItems(labels) { _, which ->
+                val chosen = routing.mics[which]
+                viewModel.deviceRouting.selectMic(chosen.deviceId)
+                Toast.makeText(this, "Mic: ${chosen.label}", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun syncLanguageChip(language: AppLanguage) {
+        val targetId = when (language) {
+            AppLanguage.HINDI -> R.id.chipLangHi
+            AppLanguage.PUNJABI -> R.id.chipLangPa
+            AppLanguage.ENGLISH -> R.id.chipLangEn
+        }
+        if (binding.chipGroupLanguage.checkedChipId != targetId) {
+            suppressLangCallback = true
+            binding.chipGroupLanguage.check(targetId)
+            suppressLangCallback = false
+        }
+    }
+
+    private fun applyLocalizedStrings(language: AppLanguage) {
+        lastAppliedLang = language
+        val s = LocalizedStrings.forLanguage(language)
+
+        // Header & Bottom Nav
+        binding.tvAppTagline.text = s.tagline
+        binding.btnCancelFall.text = s.btnImSafe
+        binding.bottomNav.menu.findItem(R.id.nav_live)?.title = s.navHome
+        binding.bottomNav.menu.findItem(R.id.nav_camera)?.title = s.navCamera
+        binding.bottomNav.menu.findItem(R.id.nav_sos)?.title = s.navSos
+        binding.bottomNav.menu.findItem(R.id.nav_calibrate)?.title = s.navAudio
+        binding.bottomNav.menu.findItem(R.id.nav_simulator)?.title = s.navDemo
+
+        // Home Tab
+        val home = binding.tabLive
+        home.tvDistanceLabel.text = s.distanceLabel
+        home.btnSpeakDistance.text = s.readAloud
+        home.tvVoiceTitle.text = s.voiceTitle
+        home.tvVoiceHint.text = s.voiceHint
+        home.tvSettingsTitle.text = s.settingsTitle
+        home.btnConnectBt.text = s.btnConnect
+        home.btnDisconnectBt.text = s.btnDisconnect
+        home.switchAutoReconnect.text = s.switchAutoReconnect
+        home.switchKeepScreenOn.text = s.switchKeepScreenOn
+        home.switchHaptics.text = s.switchHaptics
+        home.switchFallDetection.text = s.switchFallDetection
+        home.switchSosStrobe.text = s.switchSosStrobe
+        home.btnOpenSimulatorQuick.text = s.quickDemoCta
+        home.tvAlertLogTitle.text = s.alertLogTitle
+        home.tvAlertLogEmpty.text = s.alertLogEmpty
+        home.btnClearAlertLog.text = s.btnClear
+
+        // Camera Tab
+        val cam = binding.tabCamera
+        cam.tvCameraTitle.text = s.cameraTitle
+        cam.tvCameraSubtitle.text = s.cameraSubtitle
+        cam.btnCamModeLive.text = s.camModeLive
+        cam.btnCamModePhoto.text = s.camModePhoto
+        cam.chipScanAuto.text = s.scanAuto
+        cam.chipScanCurrency.text = s.scanCurrency
+        cam.chipScanScene.text = s.scanScene
+        cam.switchAutoScan.text = s.autoScanSwitch
+        cam.btnPickPhoto.text = s.btnGallery
+        cam.btnUseDemoScene.text = s.btnSample
+        cam.btnToggleCamUrl.text = s.btnSensorCamToggle
+        cam.btnFetchEsp32.text = s.btnFetchSensorCam
+        cam.tvResultTitle.text = s.resultTitle
+        cam.btnSpeakAiResult.text = s.btnRepeat
+        cam.tvAskTitle.text = s.askTitle
+        cam.tilAskQuestion.hint = s.askHint
+        cam.btnAskSubmit.text = s.askButton
+
+        // SOS Tab
+        val sos = binding.tabSos
+        sos.tvSosTitle.text = s.sosTitle
+        sos.tvSosHint.text = s.sosHint
+        sos.tvGpsTitle.text = s.gpsTitle
+        if (!isCopiedTemp) sos.btnCopyCoords.text = s.btnCopyLocation
+        sos.btnRefreshGps.text = s.btnUpdateGps
+        sos.btnSeedDemoGps.text = s.btnDemoSpot
+        sos.tvDialerTitle.text = s.dialerTitle
+        sos.btnOpenDialer.text = s.dialerButton
+        sos.tvDialerNote.text = s.dialerNote
+        sos.tvContactsTitle.text = s.contactsTitle
+        sos.tvContactsHint.text = s.contactsHint
+        sos.tvContactsEmpty.text = s.contactsEmpty
+        sos.btnAddContact.text = s.btnAddContact
+
+        // Audio / Calibration Tab
+        val cal = binding.tabCalibrate
+        cal.tvAudioTitle.text = s.audioTitle
+        cal.tvAudioSubtitle.text = s.audioSubtitle
+        cal.switchDualOutput.text = s.audioDualSwitch
+        cal.btnTestBothOutputs.text = s.btnTestSound
+        cal.btnRefreshRoutes.text = s.btnCheckRoutes
+        cal.tvHpSection.text = s.hpSection
+        cal.tvSpkSection.text = s.spkSection
+        cal.tvDistSection.text = s.distSection
+        cal.tvMicSection.text = s.micSection
+        cal.tvVibSectionTitle.text = s.vibSection
+        cal.tvVibSubtitle.text = s.vibSubtitle
+        cal.tvVibHint.text = s.vibHint
+        if (::vibNearBinder.isInitialized) {
+            vibNearBinder.applyStrings(s)
+            vibMediumBinder.applyStrings(s)
+            vibFarBinder.applyStrings(s)
+        }
+        cal.btnResetCalibration.text = s.btnResetDefaults
+
+        // Demo / Simulator Tab
+        val sim = binding.tabSimulator
+        sim.tvDemoTitle.text = s.demoTitle
+        sim.tvDemoSubtitle.text = s.demoSubtitle
+        sim.switchSimulatorMaster.text = s.demoMasterSwitch
+        sim.tvDemoDistSection.text = s.demoDistSection
+        sim.tvDemoSosSection.text = s.demoSosSection
+        sim.tvDemoNoteSection.text = s.demoNoteSection
+        sim.switchForceOfflineAi.text = s.demoSkipAiSwitch
+        sim.btnSimTestCurrency.text = s.demoReadNoteBtn
+        sim.btnSimTestFall.text = s.demoTestFallBtn
+    }
+
+    // ---- CameraX Real-Time Live Preview & Auto-Scan ----
+
+    private fun ensureCameraPermissionAndStart() {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            viewModel.setLiveCameraMode(true)
+            startCameraPreview()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun startCameraPreview() {
+        if (currentTabId != R.id.nav_camera) return
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            val provider = runCatching { providerFuture.get() }.getOrNull() ?: return@addListener
+            cameraProvider = provider
+            if (currentTabId != R.id.nav_camera || !viewModel.uiState.value.liveCameraMode) {
+                return@addListener
+            }
+
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(binding.tabCamera.cameraPreviewView.surfaceProvider)
+            }
+            val capture = ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .build()
+            imageCapture = capture
+
+            runCatching {
+                provider.unbindAll()
+                val selector = viewModel.deviceRouting.buildCameraSelector()
+                activeCamera = provider.bindToLifecycle(
+                    this,
+                    selector,
+                    preview,
+                    capture
+                )
+                liveTorchOn = false
+                updateAutoScanLoop(viewModel.uiState.value.autoScanEnabled)
+            }.onFailure {
+                Toast.makeText(this, "Could not start live camera.", Toast.LENGTH_SHORT).show()
+                viewModel.setLiveCameraMode(false)
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun stopCameraPreview() {
+        autoScanJob?.cancel()
+        autoScanJob = null
+        liveTorchOn = false
+        activeCamera?.cameraControl?.enableTorch(false)
+        activeCamera = null
+        imageCapture = null
+        runCatching { cameraProvider?.unbindAll() }
+    }
+
+    private fun updateAutoScanLoop(enabled: Boolean) {
+        autoScanJob?.cancel()
+        autoScanJob = null
+        if (!enabled) return
+        autoScanJob = lifecycleScope.launch {
+            while (isActive) {
+                delay(5000L)
+                if (currentTabId == R.id.nav_camera &&
+                    viewModel.uiState.value.liveCameraMode &&
+                    viewModel.uiState.value.aiState !is AiResultState.Loading &&
+                    imageCapture != null
+                ) {
+                    captureAndScanLiveFrame(quietOnError = true)
+                }
+            }
+        }
+    }
+
+    private fun captureAndScanLiveFrame(quietOnError: Boolean) {
+        val capture = imageCapture ?: return
+        capture.takePicture(
+            cameraExecutor,
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    val bitmap = runCatching { imageProxyToScaledBitmap(image) }.getOrNull()
+                    image.close()
+                    if (bitmap != null) {
+                        runOnUiThread {
+                            viewModel.detectCurrencyOrScene(
+                                overrideBitmap = bitmap,
+                                quietOnError = quietOnError
+                            )
+                        }
+                    }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    if (!quietOnError) {
+                        runOnUiThread {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Capture failed: ${exception.localizedMessage}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    private fun imageProxyToScaledBitmap(image: ImageProxy): Bitmap {
+        val raw = image.toBitmap()
+        val rotation = image.imageInfo.rotationDegrees
+        val rotated = if (rotation != 0) {
+            val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+            Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+                .also { if (it !== raw) raw.recycle() }
+        } else {
+            raw
+        }
+        val maxSide = maxOf(rotated.width, rotated.height)
+        if (maxSide <= 1600) return rotated
+        val scale = 1600f / maxSide
+        val w = (rotated.width * scale).toInt().coerceAtLeast(1)
+        val h = (rotated.height * scale).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(rotated, w, h, true)
+            .also { if (it !== rotated) rotated.recycle() }
+    }
+
+    override fun onPause() {
+        stopCameraPreview()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (currentTabId == R.id.nav_camera && viewModel.uiState.value.liveCameraMode) {
+            ensureCameraPermissionAndStart()
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            viewModel.onLowMemoryOrTrim()
+        }
     }
 
     override fun onDestroy() {
+        stopCameraPreview()
+        cameraExecutor.shutdown()
         voiceManager.release()
         super.onDestroy()
     }

@@ -92,6 +92,12 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
 
+  // CameraX for real-time in-app currency & scene scanning
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
+
   // Firebase AI Logic + App Check (no hardcoded GEMINI_API_KEY needed)
   implementation(libs.firebase.ai)
   implementation(libs.firebase.appcheck.recaptcha)

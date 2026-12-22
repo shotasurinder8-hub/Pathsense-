@@ -1,0 +1,99 @@
+{
+  "manifestVersion": 1,
+  "schema": "pathsense.offline.packs.v1",
+  "targetTotalBytes": 2768240640,
+  "description": "PathSense modular offline inspection & assistive pack layout (~2.58 GB total). Packs are chunked, SHA-256 verified, resumable, and loaded lazily on demand. Core deterministic INR framing and defect audit runs built-in without requiring external pack downloads.",
+  "packs": [
+    {
+      "id": "inr-reference-templates",
+      "title": "INR Reference Templates & Security Zones",
+      "category": "VISION_CORE",
+      "quantization": "FP16_INDEX",
+      "required": true,
+      "sizeBytes": 188743680,
+      "description": "Multi-angle color histograms, numeral zone masks, and security-thread layout templates for ₹10–₹2000 banknotes (Mahatma Gandhi New & legacy series).",
+      "chunks": [
+        { "index": 0, "fileName": "inr_ref_00.bin", "sizeBytes": 94371840, "sha256": "" },
+        { "index": 1, "fileName": "inr_ref_01.bin", "sizeBytes": 94371840, "sha256": "" }
+      ]
+    },
+    {
+      "id": "inr-classifier-int8",
+      "title": "INR Denomination & Authenticity Classifier",
+      "category": "CURRENCY_MODEL",
+      "quantization": "INT8",
+      "required": true,
+      "sizeBytes": 440401920,
+      "description": "Quantized INT8 multi-angle banknote framing, denomination classifier, and micro-feature counterfeit cue extractor.",
+      "chunks": [
+        { "index": 0, "fileName": "inr_cls_int8_00.bin", "sizeBytes": 110100480, "sha256": "" },
+        { "index": 1, "fileName": "inr_cls_int8_01.bin", "sizeBytes": 110100480, "sha256": "" },
+        { "index": 2, "fileName": "inr_cls_int8_02.bin", "sizeBytes": 110100480, "sha256": "" },
+        { "index": 3, "fileName": "inr_cls_int8_03.bin", "sizeBytes": 110100480, "sha256": "" }
+      ]
+    },
+    {
+      "id": "note-condition-audit-fp16",
+      "title": "Note Condition & Defect Audit Pack",
+      "category": "CONDITION_AUDIT",
+      "quantization": "FP16",
+      "required": true,
+      "sizeBytes": 713031680,
+      "description": "Defect segmentation weights for cello-tape/adhesive sheen, tears, missing corners, pinholes, heavy folds, ink marks, stains, and fading.",
+      "chunks": [
+        { "index": 0, "fileName": "cond_audit_fp16_00.bin", "sizeBytes": 118838614, "sha256": "" },
+        { "index": 1, "fileName": "cond_audit_fp16_01.bin", "sizeBytes": 118838614, "sha256": "" },
+        { "index": 2, "fileName": "cond_audit_fp16_02.bin", "sizeBytes": 118838613, "sha256": "" },
+        { "index": 3, "fileName": "cond_audit_fp16_03.bin", "sizeBytes": 118838613, "sha256": "" },
+        { "index": 4, "fileName": "cond_audit_fp16_04.bin", "sizeBytes": 118838613, "sha256": "" },
+        { "index": 5, "fileName": "cond_audit_fp16_05.bin", "sizeBytes": 118838613, "sha256": "" }
+      ]
+    },
+    {
+      "id": "asr-multilingual-int8",
+      "title": "Offline Speech-to-Text (EN / HI / PA)",
+      "category": "SPEECH_STT",
+      "quantization": "INT8",
+      "required": false,
+      "sizeBytes": 587202560,
+      "description": "Quantized INT8 local acoustic & language model pack for English, Hindi, and Punjabi voice capture without cloud dependency.",
+      "chunks": [
+        { "index": 0, "fileName": "asr_en_hi_pa_00.bin", "sizeBytes": 117440512, "sha256": "" },
+        { "index": 1, "fileName": "asr_en_hi_pa_01.bin", "sizeBytes": 117440512, "sha256": "" },
+        { "index": 2, "fileName": "asr_en_hi_pa_02.bin", "sizeBytes": 117440512, "sha256": "" },
+        { "index": 3, "fileName": "asr_en_hi_pa_03.bin", "sizeBytes": 117440512, "sha256": "" },
+        { "index": 4, "fileName": "asr_en_hi_pa_04.bin", "sizeBytes": 117440512, "sha256": "" }
+      ]
+    },
+    {
+      "id": "tts-voices-en-hi-pa",
+      "title": "Offline High-Clarity Voices (EN / HI / PA)",
+      "category": "SPEECH_TTS",
+      "quantization": "INT8",
+      "required": false,
+      "sizeBytes": 335544320,
+      "description": "Local neural voice synthesis weights for crisp Hindi, Punjabi, and Indian English feedback.",
+      "chunks": [
+        { "index": 0, "fileName": "tts_voices_00.bin", "sizeBytes": 111848107, "sha256": "" },
+        { "index": 1, "fileName": "tts_voices_01.bin", "sizeBytes": 111848107, "sha256": "" },
+        { "index": 2, "fileName": "tts_voices_02.bin", "sizeBytes": 111848106, "sha256": "" }
+      ]
+    },
+    {
+      "id": "vlm-scene-assistant-int4",
+      "title": "Local Scene & Q&A Assistant Pack",
+      "category": "VISION_LLM",
+      "quantization": "INT4",
+      "required": false,
+      "sizeBytes": 503316480,
+      "description": "Optional 4-bit quantized vision-language model pack for extended offline scene descriptions and follow-up Q&A.",
+      "chunks": [
+        { "index": 0, "fileName": "vlm_int4_00.bin", "sizeBytes": 100663296, "sha256": "" },
+        { "index": 1, "fileName": "vlm_int4_01.bin", "sizeBytes": 100663296, "sha256": "" },
+        { "index": 2, "fileName": "vlm_int4_02.bin", "sizeBytes": 100663296, "sha256": "" },
+        { "index": 3, "fileName": "vlm_int4_03.bin", "sizeBytes": 100663296, "sha256": "" },
+        { "index": 4, "fileName": "vlm_int4_04.bin", "sizeBytes": 100663296, "sha256": "" }
+      ]
+    }
+  ]
+}

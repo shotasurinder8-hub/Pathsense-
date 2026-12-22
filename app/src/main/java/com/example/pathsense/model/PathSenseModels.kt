@@ -2,6 +2,8 @@ package com.example.pathsense.model
 
 import com.example.pathsense.audio.DualOutputStatus
 import com.example.pathsense.calibration.CalibrationSettings
+import com.example.pathsense.hardware.HardwareRoutingState
+import com.example.pathsense.packs.OfflineStorageSummary
 import com.example.pathsense.safety.AlertLogEntry
 import com.example.pathsense.safety.SavedContact
 
@@ -30,7 +32,14 @@ enum class VoiceCommand {
     TRIGGER_SOS,
     CANCEL_SOS,
     CHECK_DISTANCE,
-    DETECT_CURRENCY
+    DETECT_CURRENCY,
+    TOGGLE_TORCH
+}
+
+enum class ScanMode {
+    AUTO,
+    CURRENCY,
+    SCENE
 }
 
 data class TelemetryPacket(
@@ -63,7 +72,12 @@ sealed interface AiResultState {
     data class Success(
         val text: String,
         val sourceLabel: String,
-        val isOfflineFallback: Boolean = false
+        val isOfflineFallback: Boolean = false,
+        val transliteratedText: String? = null,
+        val confidenceBadge: String? = null,
+        val detailNote: String? = null,
+        val detailedReport: String? = null,
+        val isStreaming: Boolean = false
     ) : AiResultState
 
     data class Error(
@@ -75,7 +89,9 @@ sealed interface AiResultState {
 sealed interface VoiceState {
     data object Idle : VoiceState
     data class Listening(val language: AppLanguage) : VoiceState
+    data class Processing(val label: String) : VoiceState
     data class Recognized(val command: VoiceCommand, val transcript: String) : VoiceState
+    data object Canceled : VoiceState
     data class Error(val message: String) : VoiceState
 }
 
@@ -118,5 +134,12 @@ data class PathSenseUiState(
     val fallDetectionEnabled: Boolean = true,
     val fallCountdownSeconds: Int? = null,
     val alertLog: List<AlertLogEntry> = emptyList(),
-    val savedContacts: List<SavedContact> = emptyList()
+    val savedContacts: List<SavedContact> = emptyList(),
+    val scanMode: ScanMode = ScanMode.AUTO,
+    val liveCameraMode: Boolean = false,
+    val autoScanEnabled: Boolean = false,
+    val askState: AiResultState = AiResultState.Idle,
+    val offlinePackSummary: OfflineStorageSummary = OfflineStorageSummary(),
+    val hardwareRouting: HardwareRoutingState = HardwareRoutingState(),
+    val preferOfflineAudit: Boolean = false
 )

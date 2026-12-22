@@ -16,15 +16,19 @@ import com.example.pathsense.bluetooth.SerialPacketParser
 import com.example.pathsense.calibration.CalibrationManager
 import com.example.pathsense.calibration.CalibrationSettings
 import com.example.pathsense.location.LocationCacheHelper
+import com.example.pathsense.hardware.DeviceRoutingManager
 import com.example.pathsense.model.AiResultState
 import com.example.pathsense.model.AppLanguage
 import com.example.pathsense.model.BtConnectionState
 import com.example.pathsense.model.CachedLocation
 import com.example.pathsense.model.HazardLevel
+import android.content.Context
 import com.example.pathsense.model.PathSenseUiState
+import com.example.pathsense.model.ScanMode
 import com.example.pathsense.model.TelemetryPacket
 import com.example.pathsense.model.VoiceCommand
 import com.example.pathsense.model.VoiceState
+import com.example.pathsense.packs.OfflinePackManager
 import com.example.pathsense.safety.AlertLogEntry
 import com.example.pathsense.safety.AlertLogHelper
 import com.example.pathsense.safety.EmergencyContactsHelper
@@ -32,6 +36,9 @@ import com.example.pathsense.safety.FallDetector
 import com.example.pathsense.safety.TorchHelper
 import com.example.pathsense.vision.Esp32CamClient
 import com.example.pathsense.vision.GeminiVisionClient
+import com.example.pathsense.vision.OfflineNoteAuditPipeline
+import com.example.pathsense.voice.NativeAudioCaptureEngine
+import com.example.pathsense.voice.OfflineVoiceCommandManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -65,6 +72,9 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
     private val torchHelper = TorchHelper(appContext)
     private val alertLogHelper = AlertLogHelper(appContext)
     private val contactsHelper = EmergencyContactsHelper(appContext)
+    val packManager = OfflinePackManager(appContext)
+    val deviceRouting = DeviceRoutingManager(appContext)
+    private val nativeAudioEngine = NativeAudioCaptureEngine(appContext)
     private val fallDetector = FallDetector(appContext) {
         triggerFallAlert()
     }
@@ -84,22 +94,31 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
     private var sweepJob: Job? = null
     private var burstSosJob: Job? = null
     private var fallCountdownJob: Job? = null
+    private var activeAiJob: Job? = null
+    private var activeAskJob: Job? = null
+    private val packDownloadJobs = mutableMapOf<String, Job>()
     private var isSweeping = false
     private var lastDangerLogMs = 0L
     val sweepActiveFlow = MutableStateFlow(false)
 
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
     init {
-        // Hydrate cached location, alert log, saved contacts, and torch capability immediately.
+        val savedLangTag = prefs.getString(KEY_SELECTED_LANGUAGE, AppLanguage.ENGLISH.tag)
+        val savedLang = AppLanguage.entries.firstOrNull { it.tag == savedLangTag } ?: AppLanguage.ENGLISH
+        // Hydrate cached location, alert log, saved contacts, torch capability, and persisted language immediately.
         locationHelper.getCachedLocation()?.let { cached ->
             _uiState.update { it.copy(location = cached) }
         }
         _uiState.update {
             it.copy(
+                language = savedLang,
                 torchAvailable = torchHelper.hasTorch,
                 alertLog = alertLogHelper.getAll(),
                 savedContacts = contactsHelper.load()
             )
         }
+        ttsManager.setLanguage(savedLang)
         if (fallDetector.isAvailable) {
             fallDetector.start()
         }
@@ -144,6 +163,20 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
+        // Observe modular offline pack summary & storage stats.
+        viewModelScope.launch {
+            packManager.summary.collect { summary ->
+                _uiState.update { it.copy(offlinePackSummary = summary) }
+            }
+        }
+
+        // Observe built-in & external Camera2/USB/mic routing devices.
+        viewModelScope.launch {
+            deviceRouting.state.collect { routing ->
+                _uiState.update { it.copy(hardwareRouting = routing) }
+            }
+        }
+
         // Observe live parsed serial telemetry from HC-05.
         viewModelScope.launch {
             btManager.packets.collect { packet ->
@@ -155,15 +188,19 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         applySimulatedDistance(1.45, speakNow = false)
     }
 
-    fun setLanguage(language: AppLanguage) {
+    fun setLanguage(language: AppLanguage, speakFeedback: Boolean = true) {
+        prefs.edit().putString(KEY_SELECTED_LANGUAGE, language.tag).apply()
         _uiState.update { it.copy(language = language) }
         ttsManager.setLanguage(language)
+        if (!speakFeedback) return
         val dist = _uiState.value.distanceMeters
         if (dist != null) {
             val hazard = classifyHazard(dist, _uiState.value.alertActive, calibrationManager.current)
             ttsManager.speak(
-                TtsLocaleManager.buildObstacleMessage(dist, hazard, language),
-                urgent = true
+                text = TtsLocaleManager.buildObstacleMessage(dist, hazard, language),
+                urgent = true,
+                bypassCooldown = true,
+                transliteratedText = TtsLocaleManager.buildObstacleTranslit(dist, hazard, language)
             )
         }
     }
@@ -208,6 +245,151 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(micLevelNormalized = level.coerceIn(0f, 1f)) }
     }
 
+    fun setScanMode(mode: ScanMode) {
+        _uiState.update { it.copy(scanMode = mode) }
+    }
+
+    fun setLiveCameraMode(enabled: Boolean) {
+        _uiState.update {
+            it.copy(
+                liveCameraMode = enabled,
+                autoScanEnabled = if (enabled) it.autoScanEnabled else false
+            )
+        }
+    }
+
+    fun setAutoScanEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(autoScanEnabled = enabled && it.liveCameraMode) }
+    }
+
+    fun setPreferOfflineAudit(enabled: Boolean) {
+        _uiState.update { it.copy(preferOfflineAudit = enabled) }
+    }
+
+    // ---- Native External Mic Capture (decoupled from keyboard/IME) ----
+
+    fun startNativeMicCapture() {
+        nativeAudioEngine.micSensitivityTrim = calibrationManager.current.micSensitivityTrim
+        val preferredDev = deviceRouting.selectedAudioDeviceInfo()
+        val lang = _uiState.value.language
+        _uiState.update { it.copy(voiceState = VoiceState.Listening(lang)) }
+
+        nativeAudioEngine.startCapture(
+            scope = viewModelScope,
+            preferredDevice = preferredDev,
+            onLevelChanged = { level -> setMicLevelNormalized(level) },
+            onCapturedWav = { wavFile ->
+                viewModelScope.launch {
+                    _uiState.update { it.copy(voiceState = VoiceState.Processing("Transcribing…")) }
+                    try {
+                        val bytes = wavFile.readBytes()
+                        runCatching { wavFile.delete() }
+                        val asrPackReady = packManager.isPackInstalled("asr-multilingual-int8")
+                        val (transcript, _) = geminiClient.transcribeAudioWav(bytes, lang)
+                        if (transcript.isBlank()) {
+                            _uiState.update {
+                                it.copy(voiceState = VoiceState.Error("No speech detected from selected mic."))
+                            }
+                            return@launch
+                        }
+                        val matched = OfflineVoiceCommandManager.matchCommand(transcript)
+                        if (matched != null) {
+                            _uiState.update { it.copy(voiceState = VoiceState.Recognized(matched, transcript)) }
+                            handleVoiceCommand(matched)
+                        } else {
+                            _uiState.update {
+                                it.copy(
+                                    voiceState = VoiceState.Error(
+                                        if (asrPackReady) "Heard: \"$transcript\" — sending to assistant."
+                                        else "Heard: \"$transcript\" — answering…"
+                                    )
+                                )
+                            }
+                            askPathSense(transcript)
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        runCatching { wavFile.delete() }
+                        val notice = if (packManager.isPackInstalled("asr-multilingual-int8")) {
+                            "Offline ASR pack present; cloud transcription unavailable: ${e.localizedMessage ?: "error"}"
+                        } else {
+                            "Offline mic saved audio, but online transcription failed & ASR pack is not installed."
+                        }
+                        _uiState.update { it.copy(voiceState = VoiceState.Error(notice)) }
+                    }
+                }
+            },
+            onError = { err ->
+                _uiState.update { it.copy(voiceState = VoiceState.Error(err)) }
+            }
+        )
+    }
+
+    fun finishNativeMicCapture() {
+        nativeAudioEngine.finishCapture()
+    }
+
+    fun cancelNativeMicCapture() {
+        nativeAudioEngine.stopAndDiscard()
+        setMicLevelNormalized(0f)
+        _uiState.update { it.copy(voiceState = VoiceState.Canceled) }
+    }
+
+    // ---- Modular Offline Pack Management ----
+
+    fun setPackBaseUrl(url: String) {
+        packManager.setBaseDownloadUrl(url)
+    }
+
+    fun importLocalPack(packId: String, uri: Uri, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            packManager.importLocalPack(packId, uri)
+                .onSuccess { status ->
+                    recordLog("Pack imported", status.spec.title, AlertLogEntry.Kind.INFO)
+                    onDone("Imported ${status.spec.title}")
+                }
+                .onFailure { err ->
+                    onDone("Import failed: ${err.localizedMessage ?: "error"}")
+                }
+        }
+    }
+
+    fun downloadPack(packId: String, onDone: (String) -> Unit) {
+        packDownloadJobs[packId]?.cancel()
+        packDownloadJobs[packId] = viewModelScope.launch {
+            packManager.downloadPack(packId)
+                .onSuccess { status -> onDone("${status.spec.title}: ${status.message ?: status.state.name}") }
+                .onFailure { err -> onDone(err.localizedMessage ?: "Download failed") }
+        }
+    }
+
+    fun pausePack(packId: String) {
+        packManager.pauseDownload(packId)
+        packDownloadJobs.remove(packId)?.cancel()
+    }
+
+    fun verifyPack(packId: String, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            packManager.verifyPack(packId)
+                .onSuccess { sha -> onDone("SHA-256 verified: ${sha.take(12)}…") }
+                .onFailure { err -> onDone("Verify failed: ${err.localizedMessage ?: "error"}") }
+        }
+    }
+
+    fun deletePack(packId: String) {
+        packDownloadJobs.remove(packId)?.cancel()
+        packManager.deletePack(packId)
+    }
+
+    fun clearScanCache(): Int = packManager.clearScanFrameCache()
+
+    fun releaseLoadedModels() = packManager.releaseAllLoadedHandles()
+
+    fun onLowMemoryOrTrim() {
+        packManager.releaseAllLoadedHandles()
+    }
+
     // ---- Calibration & Simultaneous Dual Output ----
 
     fun updateCalibration(transform: (CalibrationSettings) -> CalibrationSettings) {
@@ -223,10 +405,42 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         dualAudioController.refreshDeviceStatus()
     }
 
+    val hasVibratorHardware: Boolean
+        get() = haptics.hasVibrator
+
+    val hasAmplitudeControl: Boolean
+        get() = haptics.hasAmplitudeControl
+
+    fun previewVibrationTier(hazard: HazardLevel, speakAudio: Boolean = true): Boolean {
+        val cal = calibrationManager.current
+        val lang = _uiState.value.language
+        val (config, sampleDist) = when (hazard) {
+            HazardLevel.DANGER -> cal.nearVibration to cal.nearThresholdMeters.coerceAtMost(0.45)
+            HazardLevel.CAUTION -> cal.mediumVibration to ((cal.nearThresholdMeters + cal.mediumThresholdMeters) / 2.0)
+            HazardLevel.SAFE -> cal.farVibration to ((cal.mediumThresholdMeters + cal.farThresholdMeters) / 2.0)
+            HazardLevel.UNKNOWN -> return false
+        }
+        val vibrated = haptics.previewPattern(config)
+        if (speakAudio) {
+            ttsManager.speak(
+                text = TtsLocaleManager.buildObstacleMessage(sampleDist, hazard, lang),
+                urgent = true,
+                bypassCooldown = true,
+                transliteratedText = TtsLocaleManager.buildObstacleTranslit(sampleDist, hazard, lang)
+            )
+        }
+        return vibrated
+    }
+
     fun testBothOutputs() {
         dualAudioController.refreshDeviceStatus()
-        val msg = TtsLocaleManager.buildDualTestMessage(_uiState.value.language)
-        ttsManager.speak(msg, urgent = true, bypassCooldown = true)
+        val lang = _uiState.value.language
+        ttsManager.speak(
+            text = TtsLocaleManager.buildDualTestMessage(lang),
+            urgent = true,
+            bypassCooldown = true,
+            transliteratedText = TtsLocaleManager.buildDualTestTranslit(lang)
+        )
     }
 
     fun handleVoiceCommand(command: VoiceCommand) {
@@ -237,6 +451,7 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
             VoiceCommand.CANCEL_SOS -> setSosActive(false)
             VoiceCommand.CHECK_DISTANCE -> speakCurrentDistance(urgent = true)
             VoiceCommand.DETECT_CURRENCY -> detectCurrencyOrScene()
+            VoiceCommand.TOGGLE_TORCH -> toggleTorch()
         }
     }
 
@@ -251,8 +466,14 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         val target = !_uiState.value.torchOn
         val ok = torchHelper.setTorch(target)
         if (ok) {
+            val lang = _uiState.value.language
             _uiState.update { it.copy(torchOn = target) }
-            ttsManager.speak(TtsLocaleManager.buildTorchMessage(target, _uiState.value.language), urgent = true, bypassCooldown = true)
+            ttsManager.speak(
+                text = TtsLocaleManager.buildTorchMessage(target, lang),
+                urgent = true,
+                bypassCooldown = true,
+                transliteratedText = TtsLocaleManager.buildTorchTranslit(target, lang)
+            )
             recordLog(if (target) "Flashlight on" else "Flashlight off", "Safety light toggled", AlertLogEntry.Kind.INFO)
         }
         return ok
@@ -288,10 +509,12 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         if (!_uiState.value.fallDetectionEnabled || fallCountdownJob?.isActive == true) return
         if (_uiState.value.hapticsEnabled) haptics.triggerSosPulse()
         recordLog("Possible fall detected", "10-second safety check started", AlertLogEntry.Kind.WARNING)
+        val lang = _uiState.value.language
         ttsManager.speak(
-            TtsLocaleManager.buildFallWarningMessage(_uiState.value.language),
+            text = TtsLocaleManager.buildFallWarningMessage(lang),
             urgent = true,
-            bypassCooldown = true
+            bypassCooldown = true,
+            transliteratedText = TtsLocaleManager.buildFallWarningTranslit(lang)
         )
         fallCountdownJob?.cancel()
         fallCountdownJob = viewModelScope.launch {
@@ -313,7 +536,12 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         if (wasActive) {
             recordLog("Fall alert canceled", "User marked safe", AlertLogEntry.Kind.INFO)
             if (speak) {
-                ttsManager.speak("Glad you are safe. Alert canceled.", urgent = true, bypassCooldown = true)
+                val (msg, translit) = when (_uiState.value.language) {
+                    AppLanguage.HINDI -> "अच्छा है आप सुरक्षित हैं। अलर्ट बंद कर दिया।" to "Accha hai aap surakshit hain. Alert band kar diya."
+                    AppLanguage.PUNJABI -> "ਚੰਗਾ ਹੈ ਤੁਸੀਂ ਸੁਰੱਖਿਅਤ ਹੋ। ਅਲਰਟ ਬੰਦ ਕਰ ਦਿੱਤਾ।" to "Changa hai tusi surakhit ho. Alert band kar ditta."
+                    AppLanguage.ENGLISH -> "Glad you are safe. Alert canceled." to "Glad you are safe. Alert canceled."
+                }
+                ttsManager.speak(msg, urgent = true, bypassCooldown = true, transliteratedText = translit)
             }
         }
     }
@@ -386,8 +614,9 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         if (sosChanged) {
             if (nextSos && _uiState.value.hapticsEnabled) haptics.triggerSosPulse()
             ttsManager.speak(
-                TtsLocaleManager.buildSosMessage(nextSos, current.language),
-                urgent = true
+                text = TtsLocaleManager.buildSosMessage(nextSos, current.language),
+                urgent = true,
+                transliteratedText = TtsLocaleManager.buildSosTranslit(nextSos, current.language)
             )
             return
         }
@@ -405,17 +634,18 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
             if (_uiState.value.hapticsEnabled) {
-                haptics.triggerDistanceFeedback(nextDist, nextHazard)
+                haptics.triggerDistanceFeedback(nextDist, nextHazard, cal)
             }
             if (speakRoutine && nextDist <= cal.farThresholdMeters) {
                 val msg = TtsLocaleManager.buildObstacleMessage(nextDist, nextHazard, current.language)
+                val translit = TtsLocaleManager.buildObstacleTranslit(nextDist, nextHazard, current.language)
                 val urgent = nextHazard == HazardLevel.DANGER
                 val cooldown = when (nextHazard) {
                     HazardLevel.DANGER -> 1400L
                     HazardLevel.CAUTION -> 2400L
                     else -> 4200L
                 }
-                ttsManager.speak(msg, urgent = urgent, minIntervalMs = cooldown)
+                ttsManager.speak(msg, urgent = urgent, minIntervalMs = cooldown, transliteratedText = translit)
             }
         }
     }
@@ -452,7 +682,12 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             TtsLocaleManager.buildObstacleMessage(0.0, HazardLevel.UNKNOWN, state.language)
         }
-        ttsManager.speak(msg, urgent = urgent)
+        val translit = if (dist != null) {
+            TtsLocaleManager.buildObstacleTranslit(dist, state.hazardLevel, state.language)
+        } else {
+            TtsLocaleManager.buildObstacleTranslit(0.0, HazardLevel.UNKNOWN, state.language)
+        }
+        ttsManager.speak(msg, urgent = urgent, transliteratedText = translit)
     }
 
     fun toggleAutoSweep() {
@@ -515,9 +750,11 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
             torchHelper.stopStrobe(restoreOn = false)
             _uiState.update { it.copy(torchOn = false) }
         }
+        val lang = _uiState.value.language
         ttsManager.speak(
-            TtsLocaleManager.buildSosMessage(active, _uiState.value.language),
-            urgent = true
+            text = TtsLocaleManager.buildSosMessage(active, lang),
+            urgent = true,
+            transliteratedText = TtsLocaleManager.buildSosTranslit(active, lang)
         )
     }
 
@@ -627,82 +864,298 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         val state = _uiState.value
         val note = state.lastNoteValue ?: state.simFallbackNoteValue
         val msg = TtsLocaleManager.buildOfflineCurrencyFallback(note, state.language)
+        val translit = TtsLocaleManager.buildOfflineCurrencyTranslit(note, state.language)
         _uiState.update {
             it.copy(
                 aiState = AiResultState.Success(
                     text = msg,
-                    sourceLabel = "OFFLINE FALLBACK",
-                    isOfflineFallback = true
+                    sourceLabel = "DEMO FALLBACK",
+                    isOfflineFallback = true,
+                    transliteratedText = translit,
+                    confidenceBadge = "DEMO",
+                    detailNote = "Offline simulator demo note (not from camera)."
                 )
             )
         }
-        recordLog("Offline note read", msg.take(48), AlertLogEntry.Kind.INFO)
-        ttsManager.speak(msg, urgent = true)
+        recordLog("Demo note read", msg.take(48), AlertLogEntry.Kind.INFO)
+        ttsManager.speak(msg, urgent = true, bypassCooldown = true, transliteratedText = translit)
     }
 
-    fun detectCurrencyOrScene() {
+    fun cancelActiveAi() {
+        activeAiJob?.cancel()
+        activeAiJob = null
+        _uiState.update { current ->
+            val prev = current.aiState
+            if (prev is AiResultState.Loading) {
+                current.copy(aiState = AiResultState.Idle)
+            } else if (prev is AiResultState.Success && prev.isStreaming) {
+                current.copy(aiState = prev.copy(isStreaming = false, sourceLabel = "${prev.sourceLabel} (Stopped)"))
+            } else {
+                current
+            }
+        }
+    }
+
+    fun cancelActiveAsk() {
+        activeAskJob?.cancel()
+        activeAskJob = null
+        _uiState.update { current ->
+            val prev = current.askState
+            if (prev is AiResultState.Loading) {
+                current.copy(askState = AiResultState.Idle)
+            } else if (prev is AiResultState.Success && prev.isStreaming) {
+                current.copy(askState = prev.copy(isStreaming = false, sourceLabel = "${prev.sourceLabel} (Stopped)"))
+            } else {
+                current
+            }
+        }
+    }
+
+    fun detectCurrencyOrScene(overrideBitmap: Bitmap? = null, quietOnError: Boolean = false) {
         val state = _uiState.value
-        if (state.simForceOfflineAiFallback) {
+        if (overrideBitmap == null && state.simForceOfflineAiFallback) {
             triggerOfflineCurrencyFallback()
             return
         }
 
-        val bitmap = _previewBitmap.value
+        if (overrideBitmap != null) {
+            _previewBitmap.value = overrideBitmap
+            _uiState.update { it.copy(previewSourceLabel = "Live Camera") }
+        }
+
+        val bitmap = overrideBitmap ?: _previewBitmap.value
         if (bitmap == null) {
-            val fallbackMsg = TtsLocaleManager.buildOfflineCurrencyFallback(
-                state.lastNoteValue ?: state.simFallbackNoteValue,
-                state.language
-            )
             _uiState.update {
-                it.copy(aiState = AiResultState.Error("No camera frame loaded.", fallbackMsg))
+                it.copy(aiState = AiResultState.Error("No camera frame loaded.", null))
             }
-            ttsManager.speak(fallbackMsg, urgent = true)
             return
         }
 
+        activeAiJob?.cancel()
         _uiState.update { it.copy(aiState = AiResultState.Loading) }
-        viewModelScope.launch {
-            try {
-                val (description, modelLabel) = geminiClient.detectCurrencyOrScene(
+        activeAiJob = viewModelScope.launch {
+            // Persist frame into LRU disk cache (safe background eviction).
+            runCatching { packManager.frameCache.storeFrame(bitmap) }
+            packManager.refreshSummary()
+
+            val enhancedInstalled = packManager.acquireModelHandle("note-condition-audit-fp16")
+            // Stage 1: ALWAYS run real multi-stage offline inspection & physical condition audit first.
+            val offlineAudit = try {
+                OfflineNoteAuditPipeline.inspectBitmap(
                     bitmap = bitmap,
-                    language = state.language
+                    language = state.language,
+                    enhancedPackInstalled = enhancedInstalled
                 )
+            } finally {
+                if (enhancedInstalled) packManager.releaseAllLoadedHandles()
+            }
+
+            if (state.preferOfflineAudit) {
+                val noteVal = if (offlineAudit.isCurrencyCandidate && offlineAudit.denominationInr > 0) {
+                    offlineAudit.denominationInr
+                } else null
                 _uiState.update {
                     it.copy(
+                        lastNoteValue = noteVal ?: it.lastNoteValue,
                         aiState = AiResultState.Success(
-                            text = description,
-                            sourceLabel = modelLabel,
-                            isOfflineFallback = false
+                            text = offlineAudit.spokenSummary,
+                            sourceLabel = offlineAudit.engineLabel,
+                            isOfflineFallback = true,
+                            transliteratedText = offlineAudit.transliteratedSummary,
+                            confidenceBadge = offlineAudit.fitnessRating.label,
+                            detailNote = "Wear ${offlineAudit.wearScore}/100 • Match ${offlineAudit.confidencePct}%",
+                            detailedReport = offlineAudit.formattedReport,
+                            isStreaming = false
                         )
                     )
                 }
-                recordLog("Camera check", description.take(56), AlertLogEntry.Kind.INFO)
-                ttsManager.speak(description, urgent = true)
+                recordLog(
+                    if (noteVal != null) "Offline ₹$noteVal (${offlineAudit.fitnessRating.label})" else "Offline Audit",
+                    offlineAudit.spokenSummary.take(56),
+                    AlertLogEntry.Kind.INFO
+                )
+                ttsManager.speak(
+                    text = offlineAudit.spokenSummary,
+                    urgent = !quietOnError,
+                    bypassCooldown = !quietOnError,
+                    transliteratedText = offlineAudit.transliteratedSummary
+                )
+                return@launch
+            }
+
+            try {
+                val result = geminiClient.detectCurrencyOrScene(
+                    bitmap = bitmap,
+                    language = state.language,
+                    scanMode = state.scanMode
+                ) { chars ->
+                    _uiState.update { cur ->
+                        if (cur.aiState is AiResultState.Loading ||
+                            (cur.aiState is AiResultState.Success && cur.aiState.isStreaming)
+                        ) {
+                            cur.copy(
+                                aiState = AiResultState.Success(
+                                    text = "Inspecting note & physical condition… ($chars chars)",
+                                    sourceLabel = "GEMINI STREAM",
+                                    isStreaming = true
+                                )
+                            )
+                        } else cur
+                    }
+                }
+                val validNote = if (result.isIndianCurrency && result.denominationInr > 0) {
+                    result.denominationInr
+                } else {
+                    null
+                }
+                val combinedReport = buildString {
+                    if (result.detailedReport.isNotBlank()) {
+                        appendLine("=== CLOUD MULTIMODAL INSPECTION (${result.modelLabel}) ===")
+                        if (result.lightingWarning.isNotBlank()) {
+                            appendLine("Lighting/Focus Warning: ${result.lightingWarning}")
+                        }
+                        appendLine("Condition Rating: ${result.conditionRating} (Wear ${result.wearScore}/100)")
+                        appendLine(
+                            "Defects: tape=${result.tapeDetected}, tear=${result.tearDetected}, " +
+                                "crease=${result.creaseDetected}, stain/ink=${result.stainOrInkDetected}"
+                        )
+                        appendLine()
+                        appendLine(result.detailedReport)
+                        appendLine()
+                    }
+                    append(offlineAudit.formattedReport)
+                }.trim()
+
+                val badgeText = if (result.isIndianCurrency && result.conditionRating != "NOT_APPLICABLE") {
+                    "${result.confidence} • ${result.conditionRating}"
+                } else {
+                    result.confidence
+                }
+
+                _uiState.update {
+                    it.copy(
+                        lastNoteValue = validNote ?: it.lastNoteValue,
+                        aiState = AiResultState.Success(
+                            text = result.spokenSummary,
+                            sourceLabel = result.modelLabel,
+                            isOfflineFallback = false,
+                            transliteratedText = result.transliteratedSummary,
+                            confidenceBadge = badgeText,
+                            detailNote = result.noteDetail.ifBlank {
+                                if (validNote != null) "Verified INR ₹$validNote" else result.kind
+                            },
+                            detailedReport = combinedReport,
+                            isStreaming = false
+                        )
+                    )
+                }
+                recordLog(
+                    if (validNote != null) "Note ₹$validNote (${result.conditionRating})" else "Camera check (${result.confidence})",
+                    result.spokenSummary.take(56),
+                    AlertLogEntry.Kind.INFO
+                )
+                ttsManager.speak(
+                    text = result.spokenSummary,
+                    urgent = !quietOnError,
+                    bypassCooldown = !quietOnError,
+                    transliteratedText = result.transliteratedSummary
+                )
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                Log.e(TAG, "Gemini vision detection failed; speaking offline fallback", e)
-                val fallback = TtsLocaleManager.buildOfflineCurrencyFallback(
-                    state.lastNoteValue ?: state.simFallbackNoteValue,
-                    state.language
-                )
+                Log.w(TAG, "Gemini vision unavailable; using real multi-stage offline audit", e)
+                val noteVal = if (offlineAudit.isCurrencyCandidate && offlineAudit.denominationInr > 0) {
+                    offlineAudit.denominationInr
+                } else null
+                val realError = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Cloud AI unreachable"
                 _uiState.update {
                     it.copy(
-                        aiState = AiResultState.Error(
-                            message = e.localizedMessage ?: "Cloud AI unavailable",
-                            fallbackSpoken = fallback
+                        lastNoteValue = noteVal ?: it.lastNoteValue,
+                        aiState = AiResultState.Success(
+                            text = offlineAudit.spokenSummary,
+                            sourceLabel = "OFFLINE AUDIT (FALLBACK)",
+                            isOfflineFallback = true,
+                            transliteratedText = offlineAudit.transliteratedSummary,
+                            confidenceBadge = offlineAudit.fitnessRating.label,
+                            detailNote = "Cloud unavailable ($realError) • Wear ${offlineAudit.wearScore}/100",
+                            detailedReport = offlineAudit.formattedReport,
+                            isStreaming = false
                         )
                     )
                 }
-                ttsManager.speak(fallback, urgent = true)
+                if (!quietOnError) {
+                    ttsManager.speak(
+                        text = offlineAudit.spokenSummary,
+                        urgent = true,
+                        bypassCooldown = true,
+                        transliteratedText = offlineAudit.transliteratedSummary
+                    )
+                }
+            }
+        }
+    }
+
+    fun askPathSense(question: String) {
+        val trimmed = question.trim()
+        if (trimmed.isBlank()) return
+        val lang = _uiState.value.language
+        activeAskJob?.cancel()
+        _uiState.update { it.copy(askState = AiResultState.Loading) }
+        activeAskJob = viewModelScope.launch {
+            try {
+                val (answer, modelLabel) = geminiClient.askAssistant(trimmed, lang) { partial, label ->
+                    _uiState.update {
+                        it.copy(
+                            askState = AiResultState.Success(
+                                text = partial,
+                                sourceLabel = label,
+                                isOfflineFallback = false,
+                                transliteratedText = partial,
+                                isStreaming = true
+                            )
+                        )
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        askState = AiResultState.Success(
+                            text = answer,
+                            sourceLabel = modelLabel,
+                            isOfflineFallback = false,
+                            transliteratedText = answer,
+                            isStreaming = false
+                        )
+                    )
+                }
+                recordLog("Ask PathSense", answer.take(56), AlertLogEntry.Kind.INFO)
+                ttsManager.speak(answer, urgent = true, bypassCooldown = true)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.e(TAG, "Ask PathSense failed", e)
+                val err = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Unable to reach Gemini right now."
+                _uiState.update { it.copy(askState = AiResultState.Error(err, null)) }
             }
         }
     }
 
     fun speakLastAiResult() {
+        val lang = _uiState.value.language
         when (val ai = _uiState.value.aiState) {
-            is AiResultState.Success -> ttsManager.speak(ai.text, urgent = true)
-            is AiResultState.Error -> ai.fallbackSpoken?.let { ttsManager.speak(it, urgent = true) }
+            is AiResultState.Success -> ttsManager.speak(
+                text = ai.text,
+                urgent = true,
+                bypassCooldown = true,
+                transliteratedText = ai.transliteratedText
+            )
+            is AiResultState.Error -> ai.fallbackSpoken?.let {
+                ttsManager.speak(
+                    text = it,
+                    urgent = true,
+                    bypassCooldown = true,
+                    transliteratedText = TtsLocaleManager.buildOfflineCurrencyTranslit(null, lang)
+                )
+            }
             else -> speakCurrentDistance(urgent = true)
         }
     }
@@ -711,6 +1164,13 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
         stopAutoSweep()
         burstSosJob?.cancel()
         fallCountdownJob?.cancel()
+        activeAiJob?.cancel()
+        activeAskJob?.cancel()
+        packDownloadJobs.values.forEach { it.cancel() }
+        packDownloadJobs.clear()
+        nativeAudioEngine.stopAndDiscard()
+        deviceRouting.release()
+        packManager.releaseAllLoadedHandles()
         fallDetector.stop()
         torchHelper.stopStrobe(restoreOn = false)
         locationHelper.stopUpdates()
@@ -722,6 +1182,8 @@ class PathSenseViewModel(application: Application) : AndroidViewModel(applicatio
 
     companion object {
         private const val TAG = "PathSenseViewModel"
+        private const val PREFS_NAME = "pathsense_prefs"
+        private const val KEY_SELECTED_LANGUAGE = "selected_language"
 
         fun classifyHazard(
             meters: Double,

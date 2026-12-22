@@ -43,6 +43,7 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        android:id="@+id/tvDistanceLabel"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -177,6 +178,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvVoiceTitle"
                         style="@style/PathSenseDisplayTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -184,6 +186,7 @@
                         android:textSize="16sp" />
 
                     <TextView
+                        android:id="@+id/tvVoiceHint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
@@ -269,6 +272,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvSettingsTitle"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -454,6 +458,7 @@
                 </FrameLayout>
 
                 <TextView
+                    android:id="@+id/tvAlertLogTitle"
                     style="@style/PathSenseDisplayTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
